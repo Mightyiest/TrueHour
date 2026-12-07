@@ -18,6 +18,14 @@ requirements.txt.bak
 *.tmp
 *.swp
 *.swo
+*.lock
+*.bak
+.pytest_cache/
+
+# Temporary migration & generator scripts
+fix_*.py
+generate_*.py
+test_scratch*.py
 
 # Coverage
 .coverage
