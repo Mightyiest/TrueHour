@@ -2080,7 +2080,7 @@
                             </div>
                         </div>
                         <div class="app-statusbar-item">
-                            <span>v3.3.2 - Build 2026.06.22</span>
+                            <span>v4.2.0-beta.1 - Build 2026.10.10</span>
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="width:11px; height:11px;"><path d="M23 12a11 11 0 1 1-22 0 11 11 0 0 1 22 0Z"></path><path d="M12 2v20M2 12h20"></path></svg>
                         </div>
                     </div>
@@ -2200,6 +2200,13 @@
                     </svg>
                     <h3 class="feature-card-title">Premium HTML Reports</h3>
                     <p class="feature-card-desc">Converts tracked session histories into premium, glassmorphic HTML dashboards or clean standalone text summaries, ready for beautiful browser-based printing.</p>
+                </div>
+                <div class="feature-card">
+                    <svg class="feature-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"></path>
+                    </svg>
+                    <h3 class="feature-card-title">Google Drive Cloud Sync</h3>
+                    <p class="feature-card-desc">Unified multi-profile <code>.truehour</code> cloud backup via OAuth 2.0 PKCE with automatic background sync, 200-revision auto-rotation, anti-overwrite safety gates, and portable Fernet encryption.</p>
                 </div>
             </div>
         </section>
@@ -2357,11 +2364,11 @@ print(f"Chain Intact: {detector.verify_chain_integrity()}")</pre>
                                     <button class="copy-btn" id="btnCopyInstall1" onclick="copyCode('installCode1')">Copy Setup</button>
                                 </div>
                                 <pre class="code-block" id="installCode1"># Clone repository and access directory
-git clone https://github.com/yourusername/TrueHour.git
+git clone https://github.com/Mightyiest/TrueHour.git
 cd TrueHour
  
 # Install application requirements
-pip install PyQt6 pywin32 psutil Pillow
+pip install -r requirements.txt
  
 # Launch tracker script
 run.bat</pre>
@@ -2374,11 +2381,11 @@ run.bat</pre>
                                     <button class="copy-btn" id="btnCopyInstallMac" onclick="copyCode('installCodeMac')">Copy Setup</button>
                                 </div>
                                 <pre class="code-block" id="installCodeMac"># Clone repository and access directory
-git clone https://github.com/yourusername/TrueHour.git
+git clone https://github.com/Mightyiest/TrueHour.git
 cd TrueHour
  
 # Install macOS requirements
-pip install PyQt6 pyobjc-framework-AppKit psutil Pillow
+pip install -r requirements.txt
  
 # Grant executable permission and run shell launcher
 chmod +x run.sh
@@ -2401,14 +2408,14 @@ chmod +x run.sh
                                     <span class="code-lang">batch</span>
                                     <button class="copy-btn" id="btnCopyInstall2" onclick="copyCode('installCode2')">Copy Compiler</button>
                                 </div>
-                                <pre class="code-block" id="installCode2"># Install compilation tools
-pip install pyinstaller
+                                <pre class="code-block" id="installCode2"># Install application and compilation dependencies
+pip install -r requirements.txt
  
-# Run automated assembly script (with telemetry ON)
+# Run automated assembly script (--onefile, or build_official_onedir.bat for --onedir)
 build_official.bat
  
 # Resulting binary is generated in root:
-# .\TrueHours.exe</pre>
+# .\TrueHours_&lt;version&gt;.exe</pre>
                             </div>
 
                             <h4 style="font-size: 13px; font-weight: 700; margin: 16px 0 6px 0; color: var(--text-secondary);">macOS (.app Bundle)</h4>
@@ -2417,10 +2424,10 @@ build_official.bat
                                     <span class="code-lang">bash</span>
                                     <button class="copy-btn" id="btnCopyInstallBuildMac" onclick="copyCode('installCodeBuildMac')">Copy Compiler</button>
                                 </div>
-                                <pre class="code-block" id="installCodeBuildMac"># Install compilation tools
-pip install pyinstaller
+                                <pre class="code-block" id="installCodeBuildMac"># Install application and compilation dependencies
+pip install -r requirements.txt
  
-# Grant executable permission and run build script (with telemetry ON)
+# Grant executable permission and run build script (--onefile, or ./build_onedir.sh for --onedir)
 chmod +x build.sh
 ./build.sh
  
@@ -2449,6 +2456,7 @@ chmod +x build.sh
                                 <li><strong>Nested Modal Window Hierarchy</strong>: Properly parented secondary dialogs to their active parent modals, preventing competing modal loops and focus locks.</li>
                                 <li><strong>Deferred Layout Invalidation & Spacer Cleanup</strong>: Safeguarded UI lists with deferred single-shot refreshes and leak-free layout item teardowns.</li>
                                 <li><strong>State-Driven Animation Restoration</strong>: Upgraded version status label transitions to an atomic state machine, preventing signal re-entrancy issues.</li>
+                                <li><strong>142-Test Audit &amp; Regression Suite + Main Branch Release</strong>: Expanded automated pytest coverage across 40 audit findings (142/142 passing) and promoted <code>v4.2.0-beta.1</code> to <code>main</code> with synchronized documentation.</li>
                             </ul>
                         </div>
                         <div class="changelog-item">
@@ -2458,9 +2466,9 @@ chmod +x build.sh
                                 <span class="changelog-date">2026.08.25</span>
                             </div>
                             <ul class="changelog-changes">
-                                <li><strong>Multi-Trigger Automatic Cloud Sync</strong>: Upgraded cloud backup engine to continuously and automatically push encrypted `.truehour` single archives to Google Drive on session save, every 30 minutes periodically, on app launch, and prior to application exit.</li>
+                                <li><strong>Multi-Trigger Automatic Cloud Sync</strong>: Upgraded cloud backup engine to continuously and automatically push encrypted <code>.truehour</code> single archives to Google Drive on session save, every 30 minutes periodically, on app launch, and prior to application exit.</li>
                                 <li><strong>Cross-Profile OAuth 2.0 Portability</strong>: Enhanced token resolution across profile paths and root app storage so user login state persists reliably across profiles.</li>
-                                <li><strong>Cloud Sync Default & Test Stability</strong>: Set Google Drive auto-sync to enabled by default across core engine components and resolved test framework dependencies.</li>
+                                <li><strong>Cloud Sync Default &amp; Test Stability</strong>: Set Google Drive auto-sync to enabled by default across core engine components and resolved test framework dependencies.</li>
                             </ul>
                         </div>
                         <div class="changelog-item">
@@ -2470,10 +2478,24 @@ chmod +x build.sh
                                 <span class="changelog-date">2026.08.02</span>
                             </div>
                             <ul class="changelog-changes">
-                                <li><strong>`app.py` Modularization</strong>: Refactored monolithic 3,788-line `app.py` down to 2,258 lines (-40% size reduction) by extracting dialogs, widgets, and utility functions into modular components (`widgets/ui_utils.py`, `utils/icon_utils.py`, `widgets/header_bar.py`, `dialogs/save_dialog.py`, `dialogs/about_dialog.py`, `dialogs/categories_dialog.py`, `dialogs/report_dialog.py`).</li>
-                                <li><strong>Local Web Server Token Authentication</strong>: Integrated 128-bit secret token validation (`auth_token` and `X-TrueHour-Token` header) for all local web server POST endpoints to protect against unauthorized CSRF and cross-origin requests.</li>
+                                <li><strong><code>app.py</code> Modularization</strong>: Refactored monolithic 3,788-line <code>app.py</code> down to 2,258 lines (-40% size reduction) by extracting dialogs, widgets, and utility functions into modular components (<code>widgets/ui_utils.py</code>, <code>utils/icon_utils.py</code>, <code>widgets/header_bar.py</code>, <code>dialogs/save_dialog.py</code>, <code>dialogs/about_dialog.py</code>, <code>dialogs/categories_dialog.py</code>, <code>dialogs/report_dialog.py</code>).</li>
+                                <li><strong>Local Web Server Token Authentication</strong>: Integrated 128-bit secret token validation (<code>auth_token</code> and <code>X-TrueHour-Token</code> header) for all local web server POST endpoints to protect against unauthorized CSRF and cross-origin requests.</li>
                                 <li><strong>Web Dashboard Theme Isolation</strong>: Decoupled Goals Studio web theme toggle from desktop PyQt6 UI styles, storing dashboard preferences in local browser storage.</li>
                                 <li><strong>Drive Sync Shutdown Guard</strong>: Fixed unjoined background Google Drive sync worker thread bug on application close.</li>
+                            </ul>
+                        </div>
+                        <div class="changelog-item">
+                            <div class="changelog-version">
+                                <span>v4.0.0-beta.1</span>
+                                <span class="changelog-tag beta">Beta</span>
+                                <span class="changelog-date">2026.07.30</span>
+                            </div>
+                            <ul class="changelog-changes">
+                                <li><strong>Google Drive Cloud Sync &amp; Login</strong>: Integrated OAuth 2.0 PKCE desktop authentication with single-archive <code>.truehour</code> ZIP package uploading and 1-click cloud restoration directly to/from your Google Drive.</li>
+                                <li><strong>Bank Transfer Details Integration</strong>: Preserved bank account holder, routing, SWIFT, and bank address details in backups and Google Drive cloud sync packages.</li>
+                                <li><strong>Session Merging</strong>: Select multiple sessions in Session Manager to combine tracked durations, app breakdowns, timelines, and activity logs into a single merged session JSON file.</li>
+                                <li><strong>Manual Additional Payments &amp; Fees on Invoices</strong>: Added manual payment input fields (Amount &amp; Description) to invoice generation options, rendering custom line items and adjusting grand totals.</li>
+                                <li><strong>Restore &amp; File Locking Fixes</strong>: Reloaded restored billing profiles immediately into active memory, sorted restored sessions chronologically, and guarded active SQLite WAL files against Windows file-locking crashes.</li>
                             </ul>
                         </div>
                         <div class="changelog-item">
@@ -2543,40 +2565,91 @@ chmod +x build.sh
                         <div class="download-primary-card">
                             <div>
                                 <div class="download-badge-row">
-                                    <span class="download-badge stable">Stable Release</span>
-                                    <span class="download-date">June 22, 2026</span>
+                                    <span class="download-badge beta">Latest on Main · Beta</span>
+                                    <span class="download-date">October 10, 2026</span>
                                 </div>
-                                <h3 class="download-version-title">TrueHour v3.3.2</h3>
+                                <h3 class="download-version-title">TrueHour v4.2.0-beta.1</h3>
                             </div>
                             
                             <p style="color: var(--text-secondary); font-size: 14px; line-height: 1.6; margin: 0;">
-                                Our latest stable release featuring a new Three-Theme selector (Light, Modern Dark, Classic Dark), secure password-encrypted profile backups utilizing PBKDF2HMAC, asynchronous startup optimizations to eliminate launch freezes, and expanded unit test coverage.
+                                Now live on the <code>main</code> branch featuring unified multi-profile Google Drive cloud sync with 200-revision auto-rotation, SQLite WAL online backups, zero-leak portable Fernet encryption, PyQt6 worker and modal stability hardening across 40 audit findings, and 142 passing automated tests.
                             </p>
 
                             <div class="download-highlights-box">
-                                <h4 class="download-highlights-title">Key v3.3.2 Highlights</h4>
+                                <h4 class="download-highlights-title">Key v4.2.0-beta.1 Highlights</h4>
                                 <ul class="download-highlights-list">
-                                    <li><span><strong>Three-Theme UI & Stylesheet Caching</strong>: Custom dropdown theme selector with cached stylesheets.</span></li>
-                                    <li><span><strong>Encrypted Profile Backups</strong>: High-security PBKDF2HMAC password-protected backups.</span></li>
-                                    <li><span><strong>Asynchronous Startup Optimization</strong>: Deferred initialization and non-blocking icon loads.</span></li>
+                                    <li><span><strong>Google Drive Multi-Profile Sync &amp; Rotation</strong>: Automatic revision unpinning/pruning and anti-overwrite safety gates.</span></li>
+                                    <li><span><strong>SQLite WAL Online Backups &amp; Portable Encryption</strong>: Clean <code>sqlite3.Connection.backup()</code> snapshots and account-derived PBKDF2 Fernet keys.</span></li>
+                                    <li><span><strong>40 Security &amp; UI Audit Fixes</strong>: Thread-safe worker cleanup, NTP forward clock verification, and 142/142 passing pytest checks.</span></li>
                                 </ul>
                             </div>
 
                             <div class="download-actions-grid">
                                 <a href="https://github.com/Mightyiest/TrueHour/releases/download/v3.3.2/TrueHours_3.3.2.exe" class="btn-download btn-download-primary" target="_blank" rel="noopener">
                                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="width:16px; height:16px;"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-                                    <span>Download for Windows (.exe)</span>
+                                    <span>Download Stable Binary (v3.3.2 .exe)</span>
                                 </a>
-                                <a href="https://github.com/Mightyiest/TrueHour/releases/tag/v3.3.2" class="btn-download btn-download-secondary" target="_blank" rel="noopener">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="width:16px; height:16px;"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"></path></svg>
-                                    <span>GitHub Release Page</span>
+                                <a href="#setup" class="btn-download btn-download-secondary" onclick="switchTab('setup')">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="width:16px; height:16px;"><polyline points="4 17 10 11 4 5"></polyline><line x1="12" y1="19" x2="20" y2="19"></line></svg>
+                                    <span>Run v4.2.0-beta.1 from Source</span>
                                 </a>
                             </div>
+                            <p style="font-size: 12px; color: var(--text-muted); margin: 0; line-height: 1.5;">
+                                <strong>Note:</strong> <code>v4.2.0-beta.1</code> is available on <code>main</code> (run from source or build locally with <code>build_official.bat</code>), while <code>v3.3.2</code> is the latest precompiled Windows <code>.exe</code> binary on <a href="https://github.com/Mightyiest/TrueHour/releases" target="_blank" rel="noopener" style="color: var(--accent);">GitHub Releases</a>.
+                            </p>
                         </div>
 
                         <div class="download-history-sidebar">
                             <h3 class="download-history-title">Version History</h3>
                             <div class="download-history-list">
+                                <div class="download-history-item">
+                                    <div class="history-version-row">
+                                        <a href="https://github.com/Mightyiest/TrueHour/blob/main/CHANGELOG.md" class="history-version-link" target="_blank" rel="noopener">
+                                            <span>v4.1.0-beta.1</span>
+                                            <span class="download-badge beta" style="padding: 1px 4px; font-size: 8px;">Beta</span>
+                                        </a>
+                                        <span class="history-date">2026.08.25</span>
+                                    </div>
+                                    <div class="history-changelog-summary">
+                                        Multi-trigger automatic Google Drive sync and cross-profile OAuth 2.0 credential portability.
+                                    </div>
+                                </div>
+                                <div class="download-history-item">
+                                    <div class="history-version-row">
+                                        <a href="https://github.com/Mightyiest/TrueHour/blob/main/CHANGELOG.md" class="history-version-link" target="_blank" rel="noopener">
+                                            <span>v4.0.0-beta.4</span>
+                                            <span class="download-badge beta" style="padding: 1px 4px; font-size: 8px;">Beta</span>
+                                        </a>
+                                        <span class="history-date">2026.08.02</span>
+                                    </div>
+                                    <div class="history-changelog-summary">
+                                        Modularized app.py (-40% lines), 128-bit local web server token auth, and complete telemetry purge.
+                                    </div>
+                                </div>
+                                <div class="download-history-item">
+                                    <div class="history-version-row">
+                                        <a href="https://github.com/Mightyiest/TrueHour/blob/main/CHANGELOG.md" class="history-version-link" target="_blank" rel="noopener">
+                                            <span>v4.0.0-beta.1</span>
+                                            <span class="download-badge beta" style="padding: 1px 4px; font-size: 8px;">Beta</span>
+                                        </a>
+                                        <span class="history-date">2026.07.30</span>
+                                    </div>
+                                    <div class="history-changelog-summary">
+                                        Google Drive OAuth 2.0 PKCE cloud sync, bank transfer details, session merging, and manual invoice line items.
+                                    </div>
+                                </div>
+                                <div class="download-history-item">
+                                    <div class="history-version-row">
+                                        <a href="https://github.com/Mightyiest/TrueHour/releases/tag/v3.3.2" class="history-version-link" target="_blank" rel="noopener">
+                                            <span>v3.3.2</span>
+                                            <span class="download-badge stable" style="padding: 1px 4px; font-size: 8px;">Stable</span>
+                                        </a>
+                                        <span class="history-date">2026.06.22</span>
+                                    </div>
+                                    <div class="history-changelog-summary">
+                                        Three-Theme UI selector, PBKDF2HMAC encrypted profile backups, and asynchronous startup optimization.
+                                    </div>
+                                </div>
                                 <div class="download-history-item">
                                     <div class="history-version-row">
                                         <a href="https://github.com/Mightyiest/TrueHour/releases/tag/v3.3.1" class="history-version-link" target="_blank" rel="noopener">
@@ -2649,7 +2722,7 @@ chmod +x build.sh
                             <ul>
                                 <li><strong>100% Local Storage:</strong> All session records and tracked timelines are saved locally inside your user profile directory (<code>%APPDATA%/TrueHour/sessions/*.json</code>).</li>
                                 <li><strong>Self-Contained Files:</strong> Logos, QR codes, and settings are preserved in local directories on-disk.</li>
-                                <li><strong>Zero Telemetry:</strong> We do not upload your tracking data, activities, or invoices to any server. TrueHour is 100% offline-first with zero telemetry tracking and zero cloud uplink.</li>
+                                <li><strong>Zero Telemetry:</strong> We do not upload your tracking data, activities, or invoices to any third-party analytics server. TrueHour is 100% offline-first with zero telemetry tracking, plus optional user-controlled Google Drive cloud sync via OAuth 2.0 PKCE directly to your own Drive account.</li>
                             </ul>
                         </div>
                     </details>
@@ -2658,11 +2731,11 @@ chmod +x build.sh
                     <details>
                         <summary>How does the billing and bank details security work?</summary>
                         <div class="faq-content">
-                            We implement a multi-layered local security strategy to safeguard sensitive details:
+                            We implement a multi-layered encryption strategy to safeguard sensitive details:
                             <ul>
                                 <li><strong>At-Rest Encryption:</strong> Your bank holder, routing numbers, account numbers, and SWIFT codes are encrypted before being written to disk in <code>app_settings.json</code>.</li>
-                                <li><strong>Machine-Bound Key:</strong> Encryption keys are dynamically derived from a combination of your local user ID and hardware environment variables (like <code>COMPUTERNAME</code>). This SHA-256 key binding makes the configuration file unreadable if transferred to a different computer.</li>
-                                <li><strong>Local Cipher:</strong> Uses XOR base64-encoded ciphers locally, guaranteeing that no plaintext banking data is left readable in standard text editors.</li>
+                                <li><strong>Machine-Bound &amp; Portable Keys:</strong> Local settings use keys derived from your user ID and hardware environment variables (such as <code>COMPUTERNAME</code>) via SHA-256, while cloud backups use portable account-derived keys so you can restore cleanly across your own PCs.</li>
+                                <li><strong>Fernet Authenticated Cipher:</strong> Uses PBKDF2-HMAC-SHA256 key derivation (600,000 iterations) with Fernet authenticated encryption (AES-128-CBC + HMAC-SHA256), guaranteeing that no plaintext banking data is ever written to disk.</li>
                             </ul>
                         </div>
                     </details>
@@ -2675,7 +2748,8 @@ chmod +x build.sh
                             <ul>
                                 <li><strong>Direct Settings Copy:</strong> Copying raw configuration files directly to another PC will load general preferences, but banking fields will silently clear since the original machine key will not match the new device.</li>
                                 <li><strong>Standard Backup:</strong> Creating a standard backup strips banking credentials completely, ensuring no sensitive data is exported. Other settings (categories, logs) import seamlessly.</li>
-                                <li><strong>Encrypted Backup:</strong> Choosing the encrypted backup option prompts you to set a password. This encrypts banking data using a portable key, allowing secure transfer and restoration on any other computer running TrueHour.</li>
+                                <li><strong>Encrypted Backup:</strong> Choosing the encrypted backup option prompts you to set a password. This encrypts banking data using a portable PBKDF2-derived key, allowing secure transfer and restoration on any other computer running TrueHour.</li>
+                                <li><strong>Google Drive Cloud Sync:</strong> Cloud backups re-key banking details with portable account-derived Fernet encryption so your multi-profile archives restore across PCs without ever storing plaintext on disk.</li>
                             </ul>
                         </div>
                     </details>
@@ -2792,7 +2866,7 @@ chmod +x build.sh
                 </div>
             </div>
             <div class="footer-bottom">
-                <p>&copy; 2026 True Hours · v3.3.2 (Build 2026.06.22). All rights reserved. Maintained locally for complete user privacy.</p>
+                <p>&copy; 2026 True Hours · v4.2.0-beta.1 (Build 2026.10.10). All rights reserved. Maintained locally for complete user privacy.</p>
                 <p>Built with <a href="https://www.python.org/" target="_blank" rel="noopener">Python</a> &amp; <a href="https://www.riverbankcomputing.com/software/pyqt/" target="_blank" rel="noopener">PyQt6</a>.</p>
             </div>
         </div>

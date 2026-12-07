@@ -1,4 +1,4 @@
-# True Hours v4.0.0-beta.1
+# True Hours v4.2.0-beta.1
 
 > **A lightweight, privacy-first desktop time tracker with a modern Fluent Design UI, supporting Windows & macOS.**
 
@@ -14,18 +14,19 @@ True Hours automatically monitors your active window to track productivity, calc
 
 | | Feature | Description |
 |---|---|---|
-| ☁️ | **Google Drive Sync** | Single-archive (`.truehour`) cloud backup & 1-click restore via OAuth 2.0 PKCE. |
-| 🕒 | **Time Tracking** | Detects the foreground app and logs usage with second-level precision. Features retroactive idle deduction. |
+| ☁️ | **Google Drive Sync** | Unified multi-profile `.truehour` cloud backup & 1-click restore via OAuth 2.0 PKCE, automatic background sync, 200-revision auto-rotation, anti-overwrite safety gate, and portable account-derived Fernet encryption. |
+| 💾 | **SQLite WAL Backups** | Online SQLite WAL backup snapshots (`sqlite3.Connection.backup()`) with safe profile restoration and stale `-wal`/`-shm` cleanup. |
+| 🕒 | **Time Tracking** | Detects the foreground app and logs usage with second-level precision. Features retroactive idle deduction and session merging. |
 | 📊 | **Analytics Dashboard** | Interactive PyQt6 donut & bar charts with live and historical category breakdowns. |
-| 📄 | **HTML Templates** | Editable invoice and session report templates in `templates/` — easy to customize externally. |
+| 📄 | **HTML Templates** | Editable invoice, receipt, and session report templates in `templates/` — easy to customize externally. |
 | 🩺 | **Self-Healing Templates** | Missing template files are auto-regenerated at runtime, preventing crashes. |
-| 🧾 | **Invoice Builder** | Dynamic invoicing with multi-email chip inputs, bank transfer details, QR codes, and A4 PDF printing. |
+| 🧾 | **Invoice Builder** | Dynamic invoicing with multi-email chip inputs, manual additional fees/payments, bank transfer details, QR codes, and A4 PDF printing. |
 | 💰 | **Earnings Calculator** | Set an hourly rate and watch earnings accumulate live during active sessions. |
 | 🛡️ | **Smart Exclusions** | Auto-ignores system processes, manually exclude apps, and automatically ignores TrueHour itself via PID matching. |
-| 🔒 | **Anti-Tamper Security** | Monotonic clock protection, NTP validation, SHA-256 hash chaining, and 128-bit local web server token authentication. |
-| 💾 | **Crash Recovery** | Unexpected closures are auto-saved to an `autosave` folder for later recovery. |
-| 📤 | **Export Options** | Export to TXT, HTML Invoice, or HTML Session Report. |
-| 🎨 | **Modern UI** | Clean, light-themed interface inspired by Windows 11 Fluent Design, built with PyQt6. |
+| 🔒 | **Anti-Tamper Security** | Monotonic clock protection, NTP validation, SHA-256 hash chaining, PBKDF2-HMAC-SHA256 Fernet encryption, and 128-bit local web server token authentication. |
+| 🔄 | **Crash Recovery** | Unexpected closures are auto-saved to an `autosave` folder for later recovery. |
+| 📤 | **Export Options** | Export to TXT, HTML Invoice, HTML Paid Receipt, or HTML Session Report. |
+| 🎨 | **Modern UI** | Three selectable Fluent-inspired themes (Light, Modern Dark, Classic Dark), built with PyQt6. |
 ---
 
 ## 📸 Screenshots
@@ -54,19 +55,15 @@ True Hours automatically monitors your active window to track productivity, calc
 
 1.  **Clone the Repository:**
     ```bash
-    git clone https://github.com/yourusername/TrueHours.git
-    cd TrueHours
+    git clone https://github.com/Mightyiest/TrueHour.git
+    cd TrueHour
     ```
 
 2.  **Install Dependencies:**
-    *   **Windows:**
-        ```bash
-        pip install PyQt6 pywin32 psutil Pillow
-        ```
-    *   **macOS:**
-        ```bash
-        pip install PyQt6 pyobjc-framework-AppKit psutil Pillow
-        ```
+    `requirements.txt` automatically installs platform-specific packages (`pywin32` on Windows, `pyobjc-framework-Cocoa` on macOS) along with `PyQt6`, `psutil`, `cryptography`, and Google Drive OAuth dependencies:
+    ```bash
+    pip install -r requirements.txt
+    ```
 
 3.  **Run the Application:**
     *   **Windows:** Use the batch file `run.bat` or run:
@@ -83,19 +80,16 @@ True Hours automatically monitors your active window to track productivity, calc
 
 If you want to package a standalone binary that runs without requiring Python to be installed:
 
-1.  **Install PyInstaller:**
+1.  **Install Build Dependencies:**
     ```bash
-    pip install pyinstaller
+    pip install -r requirements.txt
     ```
 
 2.  **Build Binary:**
     *   **Windows:**
-        Double-click `build.bat` or run:
-        ```bash
-        pyinstaller --noconsole --onefile --windowed --name="TrueHours" --icon="icon.ico" app.py
-        ```
+        Double-click `build_official.bat` (`--onefile`) or `build_official_onedir.bat` (`--onedir` for instant startup without extraction overhead).
     *   **macOS:**
-        Run the build script `./build.sh` (or manually run `pyinstaller`):
+        Run the build script `./build.sh` (`--onefile`) or `./build_onedir.sh` (`--onedir`):
         ```bash
         chmod +x build.sh
         ./build.sh
@@ -107,23 +101,35 @@ If you want to package a standalone binary that runs without requiring Python to
 ## 📂 Project Structure
 
 ```text
-TrueHours/
-├── icon.ico            # Application Icon
-├── app.py              # Main UI Entry Point (PyQt6)
-├── tracker.py          # Core Logic: Polling loop, state management, crash recovery
-├── report.py           # Data formatting, export utilities (TXT/HTML)
-├── appinfo.py          # Windows API wrappers: Get foreground window, extract icons/names
-├── config.py           # Configuration helpers: Data directory management
-├── secure_time.py      # Anti-tamper security: Monotonic clocks, hash chaining, NTP sync
-├── run.bat             # Windows launcher script
-├── run.sh              # macOS/Linux launcher script
-├── build.bat           # Automated Windows PyInstaller build script
-├── build.sh            # Automated macOS PyInstaller build script
-├── requirements.txt    # Python dependencies
-├── README.md           # This file
-├── SECURITY_FEATURES.md # Detailed documentation of anti-tamper protections
-├── templates/          # A4 HTML templates (invoices, session reports)
-...
+TrueHour/
+├── icon.ico                   # Application Icon
+├── app.py                     # Main UI Entry Point (PyQt6)
+├── tracker.py                 # Core Logic: Polling loop, state management, crash recovery
+├── report.py                  # Data formatting, export utilities (TXT/HTML/Invoice)
+├── appinfo.py                 # Windows/macOS wrappers: Foreground window & icon extraction
+├── config.py                  # Configuration helpers: Data directory & settings management
+├── crypto.py                  # PBKDF2-HMAC-SHA256 & Fernet encryption utilities
+├── drive_sync.py              # Google Drive OAuth 2.0 PKCE & revision-managed cloud sync
+├── secure_time.py             # Anti-tamper security: Monotonic clocks, hash chaining, NTP sync
+├── theme.py                   # Theme engine (Light, Modern Dark, Classic Dark) & QSS cache
+├── version.py                 # Single source of truth for version & build metadata
+├── core/                      # Backup manager, update checker, reporting & local web server
+├── database/                  # SQLite WAL schema & database session helpers
+├── dialogs/                   # Modular PyQt6 dialogs (settings, dashboard, reports, sessions)
+├── widgets/                   # Reusable PyQt6 UI widgets & header bar
+├── workers/                   # Background QThread workers (reports, Drive sync)
+├── utils/                     # Icon & platform helper utilities
+├── templates/                 # Editable A4 HTML templates (invoices, receipts, reports, goals)
+├── tests/                     # Automated pytest & unittest test suite
+├── docs/                      # GitHub Pages landing site (docs/index.html)
+├── run.bat / run.sh           # Windows / macOS launcher scripts
+├── build_official.bat         # Windows PyInstaller --onefile build script
+├── build_official_onedir.bat  # Windows PyInstaller --onedir build script
+├── build.sh / build_onedir.sh # macOS PyInstaller build scripts
+├── requirements.txt           # Python dependencies
+├── CHANGELOG.md               # Full release history
+├── SECURITY_FEATURES.md       # Detailed documentation of anti-tamper protections
+└── README.md                  # This file
 ```
 
 ---
@@ -209,7 +215,7 @@ Handles data serialization.
 ### Adding New Features
 
 1.  **New Export Format:** Add a function in `report.py` (e.g., `export_pdf`) and call it from `app.py`'s `_export` method.
-2.  **Dark Mode:** Currently, the app forces Light Mode via `ctypes` in `app.py`. To support Dark Mode, you would need to dynamically switch the `BG_*` color constants and remove the `SetPreferredAppMode(3)` call.
+2.  **Themes & Styling:** UI themes (`Light`, `Modern Dark`, and `Classic Dark`) and cached QSS stylesheets are managed centrally in `theme.py` rather than hardcoded in `app.py`.
 
 ---
 
@@ -239,6 +245,22 @@ A: **Yes** Gemini <3 , Claude <3 , Deepseek <3 , QWEN <3 Thank you so much!!!!!!
 ---
 
 ## 📅 Changelog
+
+See [CHANGELOG.md](CHANGELOG.md) for the full release notes.
+
+### v4.2.0-beta.1 (2026.10.10)
+- **Google Drive 200-Revision Auto-Rotation & Multi-Profile Sync**: Automated revision unpinning/pruning to prevent `keptRevisionsLimitExceeded` errors, unified multi-profile `.truehour` cloud backup, and an anti-overwrite safety gate.
+- **SQLite WAL Online Backup & Portable Encryption**: Switched database backups to `sqlite3.Connection.backup()` with stale `-wal`/`-shm` cleanup on restore, plus portable account-derived PBKDF2 Fernet encryption for banking details.
+- **Security, Stability & 40 Audit Fixes**: Hardened PyQt6 worker thread teardown and modal hierarchy, fixed Windows `0xC0000005` widget teardown crashes, verified forward clock jumps against NTP, and expanded the test suite to 142 passing tests.
+
+### v4.1.0-beta.1 (2026.08.25)
+- **Multi-Trigger Automatic Google Drive Cloud Sync**: Automatic `.truehour` cloud sync on session save, every 30 minutes, 6 seconds after startup, and before application exit, with cross-profile OAuth 2.0 credential discovery.
+
+### v4.0.0-beta.4 (2026.08.02)
+- **Codebase Modularization & 100% Telemetry Purge**: Reduced `app.py` by 40% into modular `dialogs/`, `widgets/`, and `utils/` packages, removed PostHog analytics completely, and added 128-bit secret token protection to the local web server.
+
+### v4.0.0-beta.1 (2026.07.30)
+- **Google Drive Cloud Sync, Session Merging & Bank Transfer Invoices**: Added OAuth 2.0 PKCE Drive backup/restore, multi-session merging, manual additional invoice fees/payments, and chronological session sorting.
 
 ### v3.3.3-beta.2 (2026.07.04)
 - **Lazy-Loaded Module Imports**: Relocated heavy package imports (such as cryptography, Pillow, and psutil) from module-level declarations to dynamic on-demand imports. This optimizes memory allocation and accelerates application initialization.

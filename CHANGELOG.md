@@ -12,6 +12,11 @@ All notable changes to TrueHour will be documented in this file.
 - **Drive Anti-Overwrite Safety Gate**: Implemented cloud timestamp and integrity verification gates to safeguard existing cloud backups from being prematurely overwritten.
 - **Automated Audit & UI Dialog Stability Test Suites**: Added 30 dedicated regression tests in `tests/test_audit_fixes.py` and `tests/test_ui_dialog_stability.py` validating 40 codebase audit findings (142 tests total, 100% green).
 
+### Changed
+- **Main Branch Promotion & Branch Cleanup**: Merged `v4.2.0-beta.1` into `main` as the primary active codebase and removed the experimental `v5.0-rust` branch.
+- **Documentation & GitHub Pages Sync**: Updated `README.md`, `CHANGELOG.md`, and the GitHub Pages site (`docs/index.html`) to reflect `v4.2.0-beta.1` features, encryption architecture, and setup instructions.
+- **Repository Hygiene**: Refined `.gitignore` rules for temporary files/caches and removed previously tracked Python `.pyc` bytecode artifacts from git tracking.
+
 ### Fixed
 - **PyQt6 Background Worker Thread Lifecycle**: Protected `SettingsDialog`, `CloudRevisionsDialog`, and `LoadingDialog` against destroyed `QThread` segmentation faults by disconnecting and stopping workers on dialog close, accept, and reject.
 - **Forward Clock Jump Bypass in Tamper Detection**: Verified forward system clock jumps (>5s) against network NTP time before adjusting sleep durations and wrapped cryptographic chain validation in re-entrant thread locks.
