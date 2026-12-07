@@ -1,4 +1,3 @@
-```gitignore
 # Python
 __pycache__/
 *.pyc
@@ -19,6 +18,14 @@ requirements.txt.bak
 *.tmp
 *.swp
 *.swo
+*.lock
+*.bak
+.pytest_cache/
+
+# Temporary migration & generator scripts
+fix_*.py
+generate_*.py
+test_scratch*.py
 
 # Coverage
 .coverage
@@ -39,20 +46,42 @@ Thumbs.db
 dist/
 build/
 *.egg-info/
-```
-/tests
-/tests
-/tests
-tests/test_export_diagnostic.py
 *.exe
 /skill
 build_telemetry.bat
 build_unofficial.bat
+build_unofficial_onedir.bat
 telemetry_config.py
-
 
 *.ps1
 worker-invoke.sh
 codebase-memory-mcp
 PROJECT_INDEX.md
 sample_report.html
+
+# Google OAuth secrets & tokens
+client_secret.json
+token.pickle
+token.json
+*.token
+
+# Personal agent custom skills & config
+.agents/
+.claude/
+
+# User Data, Reports, Backups & Invoices (Confidential / Private)
+reports/
+sessions/
+autosave/
+profiles/
+*.truehour
+*.db
+*.sqlite
+*.sqlite3
+*.pdf
+*.csv
+truehour_*.html
+TrueHour_*.html
+Invoice_*.html
+FocusLog_*.html
+

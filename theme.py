@@ -2,37 +2,40 @@
 TrueHour — Unified Theme & Design System
 Houses colors, global stylesheets, palette configurations, and SVG paint utilities.
 """
+
 import os
 import math
+from functools import lru_cache
 from PyQt6.QtCore import Qt, QSize, QPointF, QRectF
 from PyQt6.QtGui import QColor, QPalette, QIcon, QPixmap, QPainter, QPen, QPainterPath
 
 # ── Design Tokens & Color Palettes ───────────────────────────────────
-BG_WHITE      = "#FFFFFF"
-BG_SURFACE    = "#F8FAFC"
-BG_HOVER      = "#F1F5F9"
-BG_CARD       = "#FFFFFF"
-ACCENT        = "#0078D4"
-ACCENT_HOVER  = "#106EBE"
-ACCENT_LIGHT  = "#F0FDF4"
-GREEN_STATUS  = "#16A34A"
-RED_STATUS    = "#EF4444"
-ORANGE        = "#F59E0B"
-TEXT_PRIMARY  = "#0F172A"
-TEXT_SECONDARY= "#475569"
+BG_WHITE = "#FFFFFF"
+BG_SURFACE = "#F8FAFC"
+BG_HOVER = "#F1F5F9"
+BG_CARD = "#FFFFFF"
+ACCENT = "#0078D4"
+ACCENT_HOVER = "#106EBE"
+ACCENT_LIGHT = "#F0FDF4"
+GREEN_STATUS = "#16A34A"
+RED_STATUS = "#EF4444"
+ORANGE = "#F59E0B"
+TEXT_PRIMARY = "#0F172A"
+TEXT_SECONDARY = "#475569"
 TEXT_DISABLED = "#94A3B8"
-BORDER        = "#E2E8F0"
-FONT_FAMILY   = "Segoe UI"
+BORDER = "#E2E8F0"
+FONT_FAMILY = "Segoe UI"
 
 PROJECT_COLORS = {
     "Development": "#4F46E5",  # Indigo
-    "Design": "#EC4899",       # Pink
-    "Research": "#10B981",     # Emerald
-    "Documentation": "#F59E0B",# Amber
-    "Communication": "#06B6D4",# Cyan
-    "Management": "#8B5CF6",   # Purple
-    "Unassigned": "#64748B",   # Slate
+    "Design": "#EC4899",  # Pink
+    "Research": "#10B981",  # Emerald
+    "Documentation": "#F59E0B",  # Amber
+    "Communication": "#06B6D4",  # Cyan
+    "Management": "#8B5CF6",  # Purple
+    "Unassigned": "#64748B",  # Slate
 }
+
 
 def get_tag_color(tag_name: str) -> str:
     if tag_name in PROJECT_COLORS:
@@ -40,6 +43,7 @@ def get_tag_color(tag_name: str) -> str:
     palette = list(PROJECT_COLORS.values())[:-1]
     idx = sum(ord(c) for c in tag_name) % len(palette)
     return palette[idx]
+
 
 def get_light_palette() -> QPalette:
     palette = QPalette()
@@ -60,41 +64,103 @@ def get_light_palette() -> QPalette:
     palette.setColor(QPalette.ColorRole.HighlightedText, QColor("#0078D4"))
 
     # Inactive Colors (match Active to prevent visual blinking/flickering)
-    palette.setColor(QPalette.ColorGroup.Inactive, QPalette.ColorRole.Window, QColor("#F8FAFC"))
-    palette.setColor(QPalette.ColorGroup.Inactive, QPalette.ColorRole.WindowText, QColor("#0F172A"))
-    palette.setColor(QPalette.ColorGroup.Inactive, QPalette.ColorRole.Base, QColor("#FFFFFF"))
-    palette.setColor(QPalette.ColorGroup.Inactive, QPalette.ColorRole.AlternateBase, QColor("#F8FAFC"))
-    palette.setColor(QPalette.ColorGroup.Inactive, QPalette.ColorRole.ToolTipBase, QColor("#FFFFFF"))
-    palette.setColor(QPalette.ColorGroup.Inactive, QPalette.ColorRole.ToolTipText, QColor("#0F172A"))
-    palette.setColor(QPalette.ColorGroup.Inactive, QPalette.ColorRole.Text, QColor("#0F172A"))
-    palette.setColor(QPalette.ColorGroup.Inactive, QPalette.ColorRole.Button, QColor("#FFFFFF"))
-    palette.setColor(QPalette.ColorGroup.Inactive, QPalette.ColorRole.ButtonText, QColor("#0F172A"))
-    palette.setColor(QPalette.ColorGroup.Inactive, QPalette.ColorRole.BrightText, QColor("#FFFFFF"))
-    palette.setColor(QPalette.ColorGroup.Inactive, QPalette.ColorRole.Link, QColor("#0078D4"))
-    palette.setColor(QPalette.ColorGroup.Inactive, QPalette.ColorRole.Highlight, QColor("#F1F5F9"))
-    palette.setColor(QPalette.ColorGroup.Inactive, QPalette.ColorRole.HighlightedText, QColor("#0078D4"))
+    palette.setColor(
+        QPalette.ColorGroup.Inactive, QPalette.ColorRole.Window, QColor("#F8FAFC")
+    )
+    palette.setColor(
+        QPalette.ColorGroup.Inactive, QPalette.ColorRole.WindowText, QColor("#0F172A")
+    )
+    palette.setColor(
+        QPalette.ColorGroup.Inactive, QPalette.ColorRole.Base, QColor("#FFFFFF")
+    )
+    palette.setColor(
+        QPalette.ColorGroup.Inactive,
+        QPalette.ColorRole.AlternateBase,
+        QColor("#F8FAFC"),
+    )
+    palette.setColor(
+        QPalette.ColorGroup.Inactive, QPalette.ColorRole.ToolTipBase, QColor("#FFFFFF")
+    )
+    palette.setColor(
+        QPalette.ColorGroup.Inactive, QPalette.ColorRole.ToolTipText, QColor("#0F172A")
+    )
+    palette.setColor(
+        QPalette.ColorGroup.Inactive, QPalette.ColorRole.Text, QColor("#0F172A")
+    )
+    palette.setColor(
+        QPalette.ColorGroup.Inactive, QPalette.ColorRole.Button, QColor("#FFFFFF")
+    )
+    palette.setColor(
+        QPalette.ColorGroup.Inactive, QPalette.ColorRole.ButtonText, QColor("#0F172A")
+    )
+    palette.setColor(
+        QPalette.ColorGroup.Inactive, QPalette.ColorRole.BrightText, QColor("#FFFFFF")
+    )
+    palette.setColor(
+        QPalette.ColorGroup.Inactive, QPalette.ColorRole.Link, QColor("#0078D4")
+    )
+    palette.setColor(
+        QPalette.ColorGroup.Inactive, QPalette.ColorRole.Highlight, QColor("#F1F5F9")
+    )
+    palette.setColor(
+        QPalette.ColorGroup.Inactive,
+        QPalette.ColorRole.HighlightedText,
+        QColor("#0078D4"),
+    )
 
     # Disabled Colors (elegant grayish states)
-    palette.setColor(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Window, QColor("#F8FAFC"))
-    palette.setColor(QPalette.ColorGroup.Disabled, QPalette.ColorRole.WindowText, QColor("#94A3B8"))
-    palette.setColor(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Base, QColor("#F8FAFC"))
-    palette.setColor(QPalette.ColorGroup.Disabled, QPalette.ColorRole.AlternateBase, QColor("#F8FAFC"))
-    palette.setColor(QPalette.ColorGroup.Disabled, QPalette.ColorRole.ToolTipBase, QColor("#FFFFFF"))
-    palette.setColor(QPalette.ColorGroup.Disabled, QPalette.ColorRole.ToolTipText, QColor("#94A3B8"))
-    palette.setColor(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Text, QColor("#94A3B8"))
-    palette.setColor(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Button, QColor("#F8FAFC"))
-    palette.setColor(QPalette.ColorGroup.Disabled, QPalette.ColorRole.ButtonText, QColor("#94A3B8"))
-    palette.setColor(QPalette.ColorGroup.Disabled, QPalette.ColorRole.BrightText, QColor("#FFFFFF"))
-    palette.setColor(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Link, QColor("#0078D4"))
-    palette.setColor(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Highlight, QColor("#F1F5F9"))
-    palette.setColor(QPalette.ColorGroup.Disabled, QPalette.ColorRole.HighlightedText, QColor("#94A3B8"))
+    palette.setColor(
+        QPalette.ColorGroup.Disabled, QPalette.ColorRole.Window, QColor("#F8FAFC")
+    )
+    palette.setColor(
+        QPalette.ColorGroup.Disabled, QPalette.ColorRole.WindowText, QColor("#94A3B8")
+    )
+    palette.setColor(
+        QPalette.ColorGroup.Disabled, QPalette.ColorRole.Base, QColor("#F8FAFC")
+    )
+    palette.setColor(
+        QPalette.ColorGroup.Disabled,
+        QPalette.ColorRole.AlternateBase,
+        QColor("#F8FAFC"),
+    )
+    palette.setColor(
+        QPalette.ColorGroup.Disabled, QPalette.ColorRole.ToolTipBase, QColor("#FFFFFF")
+    )
+    palette.setColor(
+        QPalette.ColorGroup.Disabled, QPalette.ColorRole.ToolTipText, QColor("#94A3B8")
+    )
+    palette.setColor(
+        QPalette.ColorGroup.Disabled, QPalette.ColorRole.Text, QColor("#94A3B8")
+    )
+    palette.setColor(
+        QPalette.ColorGroup.Disabled, QPalette.ColorRole.Button, QColor("#F8FAFC")
+    )
+    palette.setColor(
+        QPalette.ColorGroup.Disabled, QPalette.ColorRole.ButtonText, QColor("#94A3B8")
+    )
+    palette.setColor(
+        QPalette.ColorGroup.Disabled, QPalette.ColorRole.BrightText, QColor("#FFFFFF")
+    )
+    palette.setColor(
+        QPalette.ColorGroup.Disabled, QPalette.ColorRole.Link, QColor("#0078D4")
+    )
+    palette.setColor(
+        QPalette.ColorGroup.Disabled, QPalette.ColorRole.Highlight, QColor("#F1F5F9")
+    )
+    palette.setColor(
+        QPalette.ColorGroup.Disabled,
+        QPalette.ColorRole.HighlightedText,
+        QColor("#94A3B8"),
+    )
 
     return palette
+
 
 def get_dark_palette(theme_style: str = "modern-dark") -> QPalette:
     if theme_style == "classic-dark":
         return get_classic_dark_palette()
     return get_modern_dark_palette()
+
 
 def get_classic_dark_palette() -> QPalette:
     palette = QPalette()
@@ -115,36 +181,97 @@ def get_classic_dark_palette() -> QPalette:
     palette.setColor(QPalette.ColorRole.HighlightedText, QColor("#ffffff"))
 
     # Inactive Colors (match Active)
-    palette.setColor(QPalette.ColorGroup.Inactive, QPalette.ColorRole.Window, QColor("#141414"))
-    palette.setColor(QPalette.ColorGroup.Inactive, QPalette.ColorRole.WindowText, QColor("#e0e0e0"))
-    palette.setColor(QPalette.ColorGroup.Inactive, QPalette.ColorRole.Base, QColor("#1e1e1e"))
-    palette.setColor(QPalette.ColorGroup.Inactive, QPalette.ColorRole.AlternateBase, QColor("#262626"))
-    palette.setColor(QPalette.ColorGroup.Inactive, QPalette.ColorRole.ToolTipBase, QColor("#1e1e1e"))
-    palette.setColor(QPalette.ColorGroup.Inactive, QPalette.ColorRole.ToolTipText, QColor("#e0e0e0"))
-    palette.setColor(QPalette.ColorGroup.Inactive, QPalette.ColorRole.Text, QColor("#e0e0e0"))
-    palette.setColor(QPalette.ColorGroup.Inactive, QPalette.ColorRole.Button, QColor("#1e1e1e"))
-    palette.setColor(QPalette.ColorGroup.Inactive, QPalette.ColorRole.ButtonText, QColor("#e0e0e0"))
-    palette.setColor(QPalette.ColorGroup.Inactive, QPalette.ColorRole.BrightText, QColor("#FFFFFF"))
-    palette.setColor(QPalette.ColorGroup.Inactive, QPalette.ColorRole.Link, QColor("#d1d5db"))
-    palette.setColor(QPalette.ColorGroup.Inactive, QPalette.ColorRole.Highlight, QColor("#262626"))
-    palette.setColor(QPalette.ColorGroup.Inactive, QPalette.ColorRole.HighlightedText, QColor("#ffffff"))
+    palette.setColor(
+        QPalette.ColorGroup.Inactive, QPalette.ColorRole.Window, QColor("#141414")
+    )
+    palette.setColor(
+        QPalette.ColorGroup.Inactive, QPalette.ColorRole.WindowText, QColor("#e0e0e0")
+    )
+    palette.setColor(
+        QPalette.ColorGroup.Inactive, QPalette.ColorRole.Base, QColor("#1e1e1e")
+    )
+    palette.setColor(
+        QPalette.ColorGroup.Inactive,
+        QPalette.ColorRole.AlternateBase,
+        QColor("#262626"),
+    )
+    palette.setColor(
+        QPalette.ColorGroup.Inactive, QPalette.ColorRole.ToolTipBase, QColor("#1e1e1e")
+    )
+    palette.setColor(
+        QPalette.ColorGroup.Inactive, QPalette.ColorRole.ToolTipText, QColor("#e0e0e0")
+    )
+    palette.setColor(
+        QPalette.ColorGroup.Inactive, QPalette.ColorRole.Text, QColor("#e0e0e0")
+    )
+    palette.setColor(
+        QPalette.ColorGroup.Inactive, QPalette.ColorRole.Button, QColor("#1e1e1e")
+    )
+    palette.setColor(
+        QPalette.ColorGroup.Inactive, QPalette.ColorRole.ButtonText, QColor("#e0e0e0")
+    )
+    palette.setColor(
+        QPalette.ColorGroup.Inactive, QPalette.ColorRole.BrightText, QColor("#FFFFFF")
+    )
+    palette.setColor(
+        QPalette.ColorGroup.Inactive, QPalette.ColorRole.Link, QColor("#d1d5db")
+    )
+    palette.setColor(
+        QPalette.ColorGroup.Inactive, QPalette.ColorRole.Highlight, QColor("#262626")
+    )
+    palette.setColor(
+        QPalette.ColorGroup.Inactive,
+        QPalette.ColorRole.HighlightedText,
+        QColor("#ffffff"),
+    )
 
     # Disabled Colors (grayed out dark theme)
-    palette.setColor(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Window, QColor("#141414"))
-    palette.setColor(QPalette.ColorGroup.Disabled, QPalette.ColorRole.WindowText, QColor("#888888"))
-    palette.setColor(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Base, QColor("#141414"))
-    palette.setColor(QPalette.ColorGroup.Disabled, QPalette.ColorRole.AlternateBase, QColor("#141414"))
-    palette.setColor(QPalette.ColorGroup.Disabled, QPalette.ColorRole.ToolTipBase, QColor("#1e1e1e"))
-    palette.setColor(QPalette.ColorGroup.Disabled, QPalette.ColorRole.ToolTipText, QColor("#888888"))
-    palette.setColor(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Text, QColor("#888888"))
-    palette.setColor(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Button, QColor("#141414"))
-    palette.setColor(QPalette.ColorGroup.Disabled, QPalette.ColorRole.ButtonText, QColor("#888888"))
-    palette.setColor(QPalette.ColorGroup.Disabled, QPalette.ColorRole.BrightText, QColor("#FFFFFF"))
-    palette.setColor(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Link, QColor("#d1d5db"))
-    palette.setColor(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Highlight, QColor("#262626"))
-    palette.setColor(QPalette.ColorGroup.Disabled, QPalette.ColorRole.HighlightedText, QColor("#888888"))
+    palette.setColor(
+        QPalette.ColorGroup.Disabled, QPalette.ColorRole.Window, QColor("#141414")
+    )
+    palette.setColor(
+        QPalette.ColorGroup.Disabled, QPalette.ColorRole.WindowText, QColor("#888888")
+    )
+    palette.setColor(
+        QPalette.ColorGroup.Disabled, QPalette.ColorRole.Base, QColor("#141414")
+    )
+    palette.setColor(
+        QPalette.ColorGroup.Disabled,
+        QPalette.ColorRole.AlternateBase,
+        QColor("#141414"),
+    )
+    palette.setColor(
+        QPalette.ColorGroup.Disabled, QPalette.ColorRole.ToolTipBase, QColor("#1e1e1e")
+    )
+    palette.setColor(
+        QPalette.ColorGroup.Disabled, QPalette.ColorRole.ToolTipText, QColor("#888888")
+    )
+    palette.setColor(
+        QPalette.ColorGroup.Disabled, QPalette.ColorRole.Text, QColor("#888888")
+    )
+    palette.setColor(
+        QPalette.ColorGroup.Disabled, QPalette.ColorRole.Button, QColor("#141414")
+    )
+    palette.setColor(
+        QPalette.ColorGroup.Disabled, QPalette.ColorRole.ButtonText, QColor("#888888")
+    )
+    palette.setColor(
+        QPalette.ColorGroup.Disabled, QPalette.ColorRole.BrightText, QColor("#FFFFFF")
+    )
+    palette.setColor(
+        QPalette.ColorGroup.Disabled, QPalette.ColorRole.Link, QColor("#d1d5db")
+    )
+    palette.setColor(
+        QPalette.ColorGroup.Disabled, QPalette.ColorRole.Highlight, QColor("#262626")
+    )
+    palette.setColor(
+        QPalette.ColorGroup.Disabled,
+        QPalette.ColorRole.HighlightedText,
+        QColor("#888888"),
+    )
 
     return palette
+
 
 def get_modern_dark_palette() -> QPalette:
     palette = QPalette()
@@ -165,50 +292,112 @@ def get_modern_dark_palette() -> QPalette:
     palette.setColor(QPalette.ColorRole.HighlightedText, QColor("#ffffff"))
 
     # Inactive Colors (match Active)
-    palette.setColor(QPalette.ColorGroup.Inactive, QPalette.ColorRole.Window, QColor("#0F0F11"))
-    palette.setColor(QPalette.ColorGroup.Inactive, QPalette.ColorRole.WindowText, QColor("#EDEDED"))
-    palette.setColor(QPalette.ColorGroup.Inactive, QPalette.ColorRole.Base, QColor("#16161A"))
-    palette.setColor(QPalette.ColorGroup.Inactive, QPalette.ColorRole.AlternateBase, QColor("#0F0F11"))
-    palette.setColor(QPalette.ColorGroup.Inactive, QPalette.ColorRole.ToolTipBase, QColor("#16161A"))
-    palette.setColor(QPalette.ColorGroup.Inactive, QPalette.ColorRole.ToolTipText, QColor("#EDEDED"))
-    palette.setColor(QPalette.ColorGroup.Inactive, QPalette.ColorRole.Text, QColor("#EDEDED"))
-    palette.setColor(QPalette.ColorGroup.Inactive, QPalette.ColorRole.Button, QColor("#16161A"))
-    palette.setColor(QPalette.ColorGroup.Inactive, QPalette.ColorRole.ButtonText, QColor("#EDEDED"))
-    palette.setColor(QPalette.ColorGroup.Inactive, QPalette.ColorRole.BrightText, QColor("#FFFFFF"))
-    palette.setColor(QPalette.ColorGroup.Inactive, QPalette.ColorRole.Link, QColor("#2563EB"))
-    palette.setColor(QPalette.ColorGroup.Inactive, QPalette.ColorRole.Highlight, QColor("#232329"))
-    palette.setColor(QPalette.ColorGroup.Inactive, QPalette.ColorRole.HighlightedText, QColor("#ffffff"))
+    palette.setColor(
+        QPalette.ColorGroup.Inactive, QPalette.ColorRole.Window, QColor("#0F0F11")
+    )
+    palette.setColor(
+        QPalette.ColorGroup.Inactive, QPalette.ColorRole.WindowText, QColor("#EDEDED")
+    )
+    palette.setColor(
+        QPalette.ColorGroup.Inactive, QPalette.ColorRole.Base, QColor("#16161A")
+    )
+    palette.setColor(
+        QPalette.ColorGroup.Inactive,
+        QPalette.ColorRole.AlternateBase,
+        QColor("#0F0F11"),
+    )
+    palette.setColor(
+        QPalette.ColorGroup.Inactive, QPalette.ColorRole.ToolTipBase, QColor("#16161A")
+    )
+    palette.setColor(
+        QPalette.ColorGroup.Inactive, QPalette.ColorRole.ToolTipText, QColor("#EDEDED")
+    )
+    palette.setColor(
+        QPalette.ColorGroup.Inactive, QPalette.ColorRole.Text, QColor("#EDEDED")
+    )
+    palette.setColor(
+        QPalette.ColorGroup.Inactive, QPalette.ColorRole.Button, QColor("#16161A")
+    )
+    palette.setColor(
+        QPalette.ColorGroup.Inactive, QPalette.ColorRole.ButtonText, QColor("#EDEDED")
+    )
+    palette.setColor(
+        QPalette.ColorGroup.Inactive, QPalette.ColorRole.BrightText, QColor("#FFFFFF")
+    )
+    palette.setColor(
+        QPalette.ColorGroup.Inactive, QPalette.ColorRole.Link, QColor("#2563EB")
+    )
+    palette.setColor(
+        QPalette.ColorGroup.Inactive, QPalette.ColorRole.Highlight, QColor("#232329")
+    )
+    palette.setColor(
+        QPalette.ColorGroup.Inactive,
+        QPalette.ColorRole.HighlightedText,
+        QColor("#ffffff"),
+    )
 
     # Disabled Colors (grayed out modern dark theme)
-    palette.setColor(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Window, QColor("#0F0F11"))
-    palette.setColor(QPalette.ColorGroup.Disabled, QPalette.ColorRole.WindowText, QColor("#555555"))
-    palette.setColor(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Base, QColor("#0F0F11"))
-    palette.setColor(QPalette.ColorGroup.Disabled, QPalette.ColorRole.AlternateBase, QColor("#0F0F11"))
-    palette.setColor(QPalette.ColorGroup.Disabled, QPalette.ColorRole.ToolTipBase, QColor("#16161A"))
-    palette.setColor(QPalette.ColorGroup.Disabled, QPalette.ColorRole.ToolTipText, QColor("#555555"))
-    palette.setColor(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Text, QColor("#555555"))
-    palette.setColor(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Button, QColor("#0F0F11"))
-    palette.setColor(QPalette.ColorGroup.Disabled, QPalette.ColorRole.ButtonText, QColor("#555555"))
-    palette.setColor(QPalette.ColorGroup.Disabled, QPalette.ColorRole.BrightText, QColor("#FFFFFF"))
-    palette.setColor(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Link, QColor("#2563EB"))
-    palette.setColor(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Highlight, QColor("#232329"))
-    palette.setColor(QPalette.ColorGroup.Disabled, QPalette.ColorRole.HighlightedText, QColor("#555555"))
+    palette.setColor(
+        QPalette.ColorGroup.Disabled, QPalette.ColorRole.Window, QColor("#0F0F11")
+    )
+    palette.setColor(
+        QPalette.ColorGroup.Disabled, QPalette.ColorRole.WindowText, QColor("#555555")
+    )
+    palette.setColor(
+        QPalette.ColorGroup.Disabled, QPalette.ColorRole.Base, QColor("#0F0F11")
+    )
+    palette.setColor(
+        QPalette.ColorGroup.Disabled,
+        QPalette.ColorRole.AlternateBase,
+        QColor("#0F0F11"),
+    )
+    palette.setColor(
+        QPalette.ColorGroup.Disabled, QPalette.ColorRole.ToolTipBase, QColor("#16161A")
+    )
+    palette.setColor(
+        QPalette.ColorGroup.Disabled, QPalette.ColorRole.ToolTipText, QColor("#555555")
+    )
+    palette.setColor(
+        QPalette.ColorGroup.Disabled, QPalette.ColorRole.Text, QColor("#555555")
+    )
+    palette.setColor(
+        QPalette.ColorGroup.Disabled, QPalette.ColorRole.Button, QColor("#0F0F11")
+    )
+    palette.setColor(
+        QPalette.ColorGroup.Disabled, QPalette.ColorRole.ButtonText, QColor("#555555")
+    )
+    palette.setColor(
+        QPalette.ColorGroup.Disabled, QPalette.ColorRole.BrightText, QColor("#FFFFFF")
+    )
+    palette.setColor(
+        QPalette.ColorGroup.Disabled, QPalette.ColorRole.Link, QColor("#2563EB")
+    )
+    palette.setColor(
+        QPalette.ColorGroup.Disabled, QPalette.ColorRole.Highlight, QColor("#232329")
+    )
+    palette.setColor(
+        QPalette.ColorGroup.Disabled,
+        QPalette.ColorRole.HighlightedText,
+        QColor("#555555"),
+    )
 
     return palette
 
+
 _GENERATED_CHECKMARKS = set()
+
 
 # ── Dynamic Checkmark Icon Generator ─────────────────────────────────
 def ensure_checkmark_icon(theme_style_or_is_dark=False) -> str:
     from config import get_app_data_dir
-    
+
     if isinstance(theme_style_or_is_dark, bool):
         use_dark_checkmark = theme_style_or_is_dark
     else:
         # For strings, only classic-dark needs a dark checkmark (accent is light gray).
         # modern-dark and light have dark/blue accents so they need a white checkmark.
-        use_dark_checkmark = (theme_style_or_is_dark == "classic-dark")
-        
+        use_dark_checkmark = theme_style_or_is_dark == "classic-dark"
+
     filename = "checkmark_dark.png" if use_dark_checkmark else "checkmark_light.png"
     checkmark_path = os.path.join(get_app_data_dir(), filename).replace("\\", "/")
 
@@ -241,6 +430,7 @@ def ensure_checkmark_icon(theme_style_or_is_dark=False) -> str:
     except Exception:
         try:
             import base64
+
             if use_dark_checkmark:
                 # Dark checkmark fallback
                 png_base64 = b"iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAABGdBTUEAALGPC/xhBQAAADpJREFUOBFjYBgFMMCEw/wnHGaE4D//kXWgm2DCwADCYEDQAWBsICwAGBsYiwfG4oHRcMAoGAWDEAMAANbQDBW/k19vAAAAAElFTkSuQmCC"
@@ -254,32 +444,44 @@ def ensure_checkmark_icon(theme_style_or_is_dark=False) -> str:
             pass
     return checkmark_path
 
-# ── Icon Painters ──────────────────────────────────────────────────
-def get_svg_icon(svg_content, size=QSize(20, 20), color_hex=None) -> QIcon:
-    if color_hex:
-        if isinstance(svg_content, bytes):
-            content_str = svg_content.decode("utf-8")
-        else:
-            content_str = svg_content
-        for default_color in ["#0078D4", "#0F7B0F", "#FF0000"]:
-            content_str = content_str.replace(default_color, color_hex)
-            content_str = content_str.replace(default_color.lower(), color_hex.lower())
-        svg_content = content_str.encode("utf-8")
 
-    pixmap = QPixmap(size)
+# ── Icon Painters ──────────────────────────────────────────────────
+@lru_cache(maxsize=128)
+def _get_svg_icon_cached(svg_bytes: bytes, width: int, height: int, color_hex: str) -> QIcon:
+    pixmap = QPixmap(width, height)
     pixmap.fill(Qt.GlobalColor.transparent)
     painter = QPainter(pixmap)
     painter.setRenderHint(QPainter.RenderHint.Antialiasing)
     try:
         from PyQt6.QtSvg import QSvgRenderer
         from PyQt6.QtCore import QByteArray
-        renderer = QSvgRenderer(QByteArray(svg_content))
+
+        renderer = QSvgRenderer(QByteArray(svg_bytes))
         renderer.render(painter, QRectF(pixmap.rect()))
     except Exception:
         painter.setPen(QPen(QColor(color_hex or "#0078D4"), 2))
         painter.drawEllipse(2, 2, 16, 16)
     painter.end()
     return QIcon(pixmap)
+
+
+def get_svg_icon(svg_content, size=QSize(20, 20), color_hex=None) -> QIcon:
+    if color_hex:
+        if isinstance(svg_content, bytes):
+            content_str = svg_content.decode("utf-8")
+        else:
+            content_str = svg_content
+        for default_color in ["#0078D4", "#0F7B0F", "#FF0000", "#FF7F7F"]:
+            content_str = content_str.replace(default_color, color_hex)
+            content_str = content_str.replace(default_color.lower(), color_hex.lower())
+        svg_bytes = content_str.encode("utf-8")
+    else:
+        svg_bytes = svg_content if isinstance(svg_content, bytes) else svg_content.encode("utf-8")
+
+    w = size.width() if isinstance(size, QSize) else size[0]
+    h = size.height() if isinstance(size, QSize) else size[1]
+    return _get_svg_icon_cached(svg_bytes, w, h, color_hex or "")
+
 
 def create_minimalist_icon(icon_type, color_hex, size=16) -> QIcon:
     pixmap = QPixmap(size, size)
@@ -313,12 +515,14 @@ def create_minimalist_icon(icon_type, color_hex, size=16) -> QIcon:
             s = math.sin(angle)
             painter.drawLine(
                 QPointF(8.0 + 4.5 * c, 8.0 + 4.5 * s),
-                QPointF(8.0 + 7.0 * c, 8.0 + 7.0 * s)
+                QPointF(8.0 + 7.0 * c, 8.0 + 7.0 * s),
             )
     painter.end()
     return QIcon(pixmap)
 
+
 _QSS_STYLE_CACHE = {}
+
 
 # ── Unified Styled Window Palette (QSS) ──────────────────────────────
 def get_qss_style(theme_style) -> str:
@@ -353,10 +557,10 @@ def get_qss_style(theme_style) -> str:
         accent = "#2563EB"
         accent_hover = "#3B82F6"
         bg_hover = "#232329"
-        accent_btn_bg = "#2563EB"
-        accent_btn_hover = "#3B82F6"
+        accent_btn_bg = "#262626"
+        accent_btn_hover = "#3f3f46"
         accent_btn_disabled_bg = "#16161A"
-    else: # light
+    else:  # light
         bg_window = "#F8FAFC"
         bg_widget = "#FFFFFF"
         text_primary = "#0F172A"
@@ -667,3 +871,74 @@ QMessageBox QPushButton {{
 """
     _QSS_STYLE_CACHE[style_name] = qss_content
     return qss_content
+
+
+def apply_dialog_theme(dialog, theme_style: str):
+    """Apply unified QSS stylesheet and system palette to a QDialog instance."""
+    is_dark = theme_style in ["modern-dark", "classic-dark"]
+    qss = get_qss_style(theme_style).replace(
+        "CHECKMARK_PATH", ensure_checkmark_icon(theme_style)
+    )
+    dialog.setStyleSheet(qss)
+    dialog.setPalette(
+        get_dark_palette(theme_style) if is_dark else get_light_palette()
+    )
+
+
+def get_theme_colors(theme_style: str) -> dict:
+    """Return dictionary of theme color tokens for classic-dark, modern-dark, or light mode."""
+    if theme_style == "classic-dark":
+        return {
+            "bg_widget": "#1e1e1e",
+            "border_color": "#333333",
+            "border_f3": "#333333",
+            "text_primary": "#e0e0e0",
+            "text_secondary": "#888888",
+            "accent_lbl_color": "#d1d5db",
+            "card_bg": "#262626",
+            "earned_fg": "#ffffff",
+            "earned_bg": "#262626",
+            "btn_bg": "#262626",
+            "btn_border": "#333333",
+            "btn_hover": "#333333",
+            "btn_border_hover": "#444444",
+            "accent_btn_bg": "#262626",
+            "accent_btn_hover": "#383838",
+        }
+    elif theme_style == "modern-dark":
+        return {
+            "bg_widget": "#16161A",
+            "border_color": "#232329",
+            "border_f3": "#232329",
+            "text_primary": "#EDEDED",
+            "text_secondary": "#A3A3A3",
+            "accent_lbl_color": "#2563EB",
+            "card_bg": "#232329",
+            "earned_fg": "#10B981",
+            "earned_bg": "#232329",
+            "btn_bg": "#232329",
+            "btn_border": "#232329",
+            "btn_hover": "#2a2a32",
+            "btn_border_hover": "#353542",
+            "accent_btn_bg": "#2563EB",
+            "accent_btn_hover": "#3B82F6",
+        }
+    else:  # light
+        return {
+            "bg_widget": "#FFFFFF",
+            "border_color": "#E0E0E0",
+            "border_f3": "#F3F3F3",
+            "text_primary": "#0F172A",
+            "text_secondary": "#64748B",
+            "accent_lbl_color": "#0078D4",
+            "card_bg": "#E8F1FB",
+            "earned_fg": "#0F7B0F",
+            "earned_bg": "#E8F1FB",
+            "btn_bg": "#F8FAFC",
+            "btn_border": "#E2E8F0",
+            "btn_hover": "#F1F5F9",
+            "btn_border_hover": "#CBD5E1",
+            "accent_btn_bg": "#1e293b",
+            "accent_btn_hover": "#334155",
+        }
+

@@ -3,8 +3,13 @@ pyobjc-framework-Cocoa; sys_platform == 'darwin'
 psutil
 pyinstaller
 PyQt6
-posthog
 python-dotenv
 pytest
 pytest-qt
+google-auth
+google-auth-oauthlib
+google-auth-httplib2
+google-api-python-client
+cryptography>=41.0.0
+requests>=2.28.0
 
