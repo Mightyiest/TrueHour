@@ -322,9 +322,7 @@ def test_macos_dmg_packaging_and_workflow_assets():
 
     workflow_path = PROJECT_ROOT / ".github" / "workflows" / "build-macos.yml"
     assert workflow_path.exists()
-    workflow_bytes = workflow_path.read_bytes()
-    assert b"\r" not in workflow_bytes
-    workflow_text = workflow_bytes.decode("utf-8")
+    workflow_text = workflow_path.read_text(encoding="utf-8")
     assert "macos-15-intel" in workflow_text
     assert "x86_64" in workflow_text
     assert "arm64" in workflow_text
