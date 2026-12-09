@@ -2374,21 +2374,21 @@ pip install -r requirements.txt
 run.bat</pre>
                             </div>
 
-                            <h4 style="font-size: 13px; font-weight: 700; margin: 16px 0 6px 0; color: var(--text-secondary);">macOS (Terminal)</h4>
+                            <h4 style="font-size: 13px; font-weight: 700; margin: 16px 0 6px 0; color: var(--text-secondary);">macOS (Terminal · Intel &amp; Apple Silicon)</h4>
                             <div class="code-container">
                                 <div class="code-header">
                                     <span class="code-lang">bash</span>
                                     <button class="copy-btn" id="btnCopyInstallMac" onclick="copyCode('installCodeMac')">Copy Setup</button>
                                 </div>
-                                <pre class="code-block" id="installCodeMac"># Clone repository and access directory
+                                <pre class="code-block" id="installCodeMac"># Clone repository and create virtual environment (Python 3.9+, Homebrew/PEP 668 safe)
 git clone https://github.com/Mightyiest/TrueHour.git
 cd TrueHour
- 
-# Install macOS requirements
+python3 -m venv .venv &amp;&amp; source .venv/bin/activate
+
+# Install macOS requirements (PyQt6, PyObjC Cocoa/Quartz, certifi)
 pip install -r requirements.txt
- 
-# Grant executable permission and run shell launcher
-chmod +x run.sh
+
+# Launch TrueHour (zero macOS TCC permissions required; data stored in ~/Library/Application Support/TrueHour)
 ./run.sh</pre>
                             </div>
                         </div>
@@ -2424,15 +2424,14 @@ build_official.bat
                                     <span class="code-lang">bash</span>
                                     <button class="copy-btn" id="btnCopyInstallBuildMac" onclick="copyCode('installCodeBuildMac')">Copy Compiler</button>
                                 </div>
-                                <pre class="code-block" id="installCodeBuildMac"># Install application and compilation dependencies
-pip install -r requirements.txt
- 
-# Grant executable permission and run build script (--onefile, or ./build_onedir.sh for --onedir)
-chmod +x build.sh
-./build.sh
- 
+                                <pre class="code-block" id="installCodeBuildMac"># Automated build via TrueHour.spec (creates .venv-build, generates icon.icns, bundles certifi)
+./build_onedir.sh
+
 # Standalone double-clickable app bundle is generated in root:
-# ./TrueHours.app</pre>
+# ./TrueHour.app
+
+# If macOS Gatekeeper quarantines a transferred copy:
+xattr -cr TrueHour.app</pre>
                             </div>
                         </div>
                     </div>
@@ -2457,6 +2456,7 @@ chmod +x build.sh
                                 <li><strong>Deferred Layout Invalidation & Spacer Cleanup</strong>: Safeguarded UI lists with deferred single-shot refreshes and leak-free layout item teardowns.</li>
                                 <li><strong>State-Driven Animation Restoration</strong>: Upgraded version status label transitions to an atomic state machine, preventing signal re-entrancy issues.</li>
                                 <li><strong>142-Test Audit &amp; Regression Suite + Main Branch Release</strong>: Expanded automated pytest coverage across 40 audit findings (142/142 passing) and promoted <code>v4.2.0-beta.1</code> to <code>main</code> with synchronized documentation.</li>
+                                <li><strong>Full macOS Compatibility &amp; Packaging Overhaul</strong>: Added native macOS support for Intel &amp; Apple Silicon with <code>TrueHour.spec</code> (<code>--onedir</code> <code>TrueHour.app</code> bundle), <code>NSWorkspace.frontmostApplication()</code> &amp; screen-lock detection, <code>mach_continuous_time()</code> sleep-aware tamper clock, <code>IOPlatformUUID</code> machine key derivation, <code>NSFileManager</code> trash, <code>~/Library/Application Support/TrueHour</code> storage, 2&times; Retina icon rendering, PEP 668-safe <code>./build_onedir.sh</code>, and zero TCC permissions required.</li>
                             </ul>
                         </div>
                         <div class="changelog-item">
@@ -2595,7 +2595,7 @@ chmod +x build.sh
                                 </a>
                             </div>
                             <p style="font-size: 12px; color: var(--text-muted); margin: 0; line-height: 1.5;">
-                                <strong>Note:</strong> <code>v4.2.0-beta.1</code> is available on <code>main</code> (run from source or build locally with <code>build_official.bat</code>), while <code>v3.3.2</code> is the latest precompiled Windows <code>.exe</code> binary on <a href="https://github.com/Mightyiest/TrueHour/releases" target="_blank" rel="noopener" style="color: var(--accent);">GitHub Releases</a>.
+                                <strong>Note:</strong> <code>v4.2.0-beta.1</code> is available on <code>main</code> (run from source or build locally with <code>build_official.bat</code> on Windows or <code>./build_onedir.sh</code> on macOS), while <code>v3.3.2</code> is the latest precompiled Windows <code>.exe</code> binary on <a href="https://github.com/Mightyiest/TrueHour/releases" target="_blank" rel="noopener" style="color: var(--accent);">GitHub Releases</a>.
                             </p>
                         </div>
 

@@ -7,7 +7,7 @@ from PyQt6.QtCore import Qt, QSize
 from PyQt6.QtWidgets import QFrame, QHBoxLayout, QPushButton
 
 from assets import SUN_SVG, SOLID_MOON_SVG
-from theme import get_svg_icon, create_minimalist_icon
+from theme import get_svg_icon, create_minimalist_icon, QSS_FONT_FAMILY
 
 
 class HeaderBar(QFrame):
@@ -93,7 +93,7 @@ class HeaderBar(QFrame):
                 color: {neutral_color};
                 font-size: 12px;
                 font-weight: bold;
-                font-family: 'Segoe UI';
+                font-family: {QSS_FONT_FAMILY};
                 background: none;
                 border: none;
             }}

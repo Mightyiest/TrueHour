@@ -1,5 +1,7 @@
 pywin32; sys_platform == 'win32'
 pyobjc-framework-Cocoa; sys_platform == 'darwin'
+pyobjc-framework-Quartz; sys_platform == 'darwin'
+certifi>=2024.0.0
 psutil
 pyinstaller
 PyQt6
@@ -12,4 +14,3 @@ google-auth-httplib2
 google-api-python-client
 cryptography>=41.0.0
 requests>=2.28.0
-

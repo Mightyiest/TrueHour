@@ -6,7 +6,7 @@ import json
 import os
 from datetime import datetime, timedelta
 from typing import TypedDict, List
-from config import get_app_data_dir
+from config import get_app_data_dir, get_resource_path
 
 
 def format_duration(total_seconds):
@@ -391,7 +391,7 @@ def save_to_history(report):
     if (
         resumed_filepath
         and os.path.exists(resumed_filepath)
-        and os.path.abspath(os.path.dirname(resumed_filepath)) == os.path.abspath(folder)
+        and os.path.realpath(os.path.dirname(resumed_filepath)) == os.path.realpath(folder)
     ):
         filepath = resumed_filepath
     else:
@@ -1081,6 +1081,28 @@ def get_cached_template(template_path: str, default_content: str) -> str:
     return content
 
 
+def _load_html_template(filename: str, default_content: str) -> str:
+    """Load user override from writable appdata/templates, else read-only bundled template, else auto-create in appdata."""
+    user_template_path = os.path.join(get_app_data_dir(), "templates", filename)
+    if os.path.exists(user_template_path):
+        return get_cached_template(user_template_path, default_content)
+
+    bundled_path = get_resource_path(os.path.join("templates", filename))
+    if os.path.exists(bundled_path):
+        if bundled_path in _TEMPLATE_CACHE:
+            return _TEMPLATE_CACHE[bundled_path]
+        try:
+            with open(bundled_path, "r", encoding="utf-8") as f:
+                content = f.read()
+            if "classic-dark" in content:
+                _TEMPLATE_CACHE[bundled_path] = content
+                return content
+        except Exception:
+            pass
+
+    return get_cached_template(user_template_path, default_content)
+
+
 default_receipt_template = """<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -1384,7 +1406,7 @@ default_receipt_template = """<!DOCTYPE html>
             .print-actions-bar { display: none; }
             .receipt-container { background-color: transparent !important; border: none; box-shadow: none; padding: 0; width: 100%; max-width: 100%; }
             .receipt-header-row { padding-bottom: 14px; margin-bottom: 14px; }
-            .receipt-badge { font-size: 20px; margin-bottom: 4px; }
+            .receipt-badge { font-size: 20px; margin-bottom: 4px; background: none; -webkit-text-fill-color: var(--accent); color: var(--accent); }
             .receipt-logo { max-height: 40px; margin-bottom: 4px; }
             .summary-box { padding: 12px; }
             .receipt-footer { margin-top: 14px; padding: 6px 0; }
@@ -1546,9 +1568,10 @@ def generate_receipt_html(
         try:
             ext = os.path.splitext(logo_path)[1].lower().replace(".", "")
             if ext in ["png", "jpg", "jpeg"]:
+                mime_ext = "jpeg" if ext == "jpg" else ext
                 with open(logo_path, "rb") as f:
                     encoded = base64.b64encode(f.read()).decode("utf-8")
-                logo_data_uri = f"data:image/{ext};base64,{encoded}"
+                logo_data_uri = f"data:image/{mime_ext};base64,{encoded}"
         except Exception:
             pass
 
@@ -1624,19 +1647,7 @@ def generate_receipt_html(
         emails_joined = ", ".join(client_emails_processed)
         client_emails_html = f'<div class="party-address">{emails_joined}</div>'
 
-    # Self-healing logic for receipt.html
-    if getattr(sys, "frozen", False):
-        base_dir = os.path.dirname(sys.executable)
-    else:
-        try:
-            base_dir = os.path.dirname(os.path.abspath(__file__))
-        except Exception:
-            base_dir = os.getcwd()
-
-    templates_dir = os.path.join(base_dir, "templates")
-    template_path = os.path.join(templates_dir, "receipt.html")
-
-    template_html = get_cached_template(template_path, default_receipt_template)
+    template_html = _load_html_template("receipt.html", default_receipt_template)
 
     html = template_html
     theme_style = settings_data.get(
@@ -1703,9 +1714,10 @@ def generate_invoice_html(
         try:
             ext = os.path.splitext(logo_path)[1].lower().replace(".", "")
             if ext in ["png", "jpg", "jpeg"]:
+                mime_ext = "jpeg" if ext == "jpg" else ext
                 with open(logo_path, "rb") as f:
                     encoded = base64.b64encode(f.read()).decode("utf-8")
-                logo_data_uri = f"data:image/{ext};base64,{encoded}"
+                logo_data_uri = f"data:image/{mime_ext};base64,{encoded}"
         except Exception:
             pass
 
@@ -1801,9 +1813,10 @@ def generate_invoice_html(
                 try:
                     ext = os.path.splitext(qr_fname)[1].lower().replace(".", "")
                     if ext in ["png", "jpg", "jpeg"]:
+                        mime_ext = "jpeg" if ext == "jpg" else ext
                         with open(qr_full_path, "rb") as f:
                             encoded_qr = base64.b64encode(f.read()).decode("utf-8")
-                        qr_data_uri = f"data:image/{ext};base64,{encoded_qr}"
+                        qr_data_uri = f"data:image/{mime_ext};base64,{encoded_qr}"
 
                         link_url = qr_code_links.get(qr_fname, "")
                         if link_url:
@@ -1842,18 +1855,6 @@ def generate_invoice_html(
                 </div>
             </div>
             """
-
-    # Self-healing logic: find templates/invoice.html or auto-create it
-    if getattr(sys, "frozen", False):
-        base_dir = os.path.dirname(sys.executable)
-    else:
-        try:
-            base_dir = os.path.dirname(os.path.abspath(__file__))
-        except Exception:
-            base_dir = os.getcwd()
-
-    templates_dir = os.path.join(base_dir, "templates")
-    template_path = os.path.join(templates_dir, "invoice.html")
 
     # Define default template fallback
     default_template = """<!DOCTYPE html>
@@ -2405,7 +2406,7 @@ def generate_invoice_html(
             .print-actions-bar { display: none; }
             .invoice-container { background-color: transparent !important; border: none; box-shadow: none; padding: 0; width: 100%; max-width: 100%; }
             .invoice-header-row { padding-bottom: 14px; margin-bottom: 14px; }
-            .invoice-badge { font-size: 20px; margin-bottom: 4px; }
+            .invoice-badge { font-size: 20px; margin-bottom: 4px; background: none; -webkit-text-fill-color: var(--accent); color: var(--accent); }
             .invoice-logo { max-height: 40px; margin-bottom: 4px; }
             .billed-to-container { margin-bottom: 12px; }
             .dashboard-grid { gap: 10px; margin-bottom: 14px; }
@@ -2679,7 +2680,7 @@ def generate_invoice_html(
 </body>
 </html>"""
 
-    template_html = get_cached_template(template_path, default_template)
+    template_html = _load_html_template("invoice.html", default_template)
 
     # Define labels based on status
     if status == "paid":
@@ -2864,17 +2865,6 @@ def generate_session_report_html(report, hourly_rate=0.0, currency_symbol="$") -
     """
     import sys
     from html import escape as _esc
-
-    if getattr(sys, "frozen", False):
-        base_dir = os.path.dirname(sys.executable)
-    else:
-        try:
-            base_dir = os.path.dirname(os.path.abspath(__file__))
-        except Exception:
-            base_dir = os.getcwd()
-
-    templates_dir = os.path.join(base_dir, "templates")
-    template_path = os.path.join(templates_dir, "report_template.html")
 
     # Define default template fallback
     default_template = """<!DOCTYPE html>
@@ -3356,6 +3346,7 @@ def generate_session_report_html(report, hourly_rate=0.0, currency_symbol="$") -
             body { background-color: white; padding: 0; }
             .print-actions-bar { display: none; }
             .report-container { border: none; box-shadow: none; padding: 0; max-width: 100%; }
+            .app-badge { background: none; -webkit-text-fill-color: var(--accent); color: var(--accent); }
             .kpi-card { background-color: #F8FAFC !important; border: 1px solid #E2E8F0 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
             .project-bar-bg { background-color: #F8FAFC !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
             .project-bar-fill { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -3482,7 +3473,7 @@ def generate_session_report_html(report, hourly_rate=0.0, currency_symbol="$") -
 </body>
 </html>"""
 
-    template_html = get_cached_template(template_path, default_template)
+    template_html = _load_html_template("report_template.html", default_template)
 
     from config import get_app_data_dir
     import json
@@ -3620,11 +3611,18 @@ def generate_session_report_html(report, hourly_rate=0.0, currency_symbol="$") -
         local_b64 = ""
 
         # Mappings for premium online SVG icons via Simple Icons CDN
+        import re
+
         app_name_lower = app["name"].lower().strip()
         simple_icons = {
+            "visual studio code": "visualstudiocode",
             "vs code": "visualstudiocode",
             "vscode": "visualstudiocode",
             "visual studio": "visualstudio",
+            "xcode": "xcode",
+            "iterm2": "iterm2",
+            "arc": "arc",
+            "code": "visualstudiocode",
             "figma": "figma",
             "notion": "notion",
             "chrome": "googlechrome",
@@ -3663,7 +3661,11 @@ def generate_session_report_html(report, hourly_rate=0.0, currency_symbol="$") -
 
         slug = None
         for key, value in simple_icons.items():
-            if key in app_name_lower:
+            if len(key) <= 4:
+                if re.search(rf"\b{re.escape(key)}\b", app_name_lower):
+                    slug = value
+                    break
+            elif key in app_name_lower:
                 slug = value
                 break
 

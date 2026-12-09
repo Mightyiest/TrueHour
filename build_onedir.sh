@@ -1,49 +1,99 @@
 #!/bin/bash
-# TrueHours macOS Standalone Packaging Script (One Directory)
+# TrueHour macOS Standalone Packaging Script (One Directory .app Bundle)
+set -euo pipefail
+
 cd "$(dirname "$0")"
 
-echo "Building TrueHours Standalone App Bundle for macOS (One Directory)..."
+MAKE_DMG=0
+for arg in "$@"; do
+    case "$arg" in
+        --dmg) MAKE_DMG=1 ;;
+        *)
+            echo "Unknown option: $arg" >&2
+            exit 1
+            ;;
+    esac
+done
 
-# Detect standard python interpreter
-PYTHON_CMD="python3"
-if ! command -v python3 &>/dev/null; then
-    if command -v python &>/dev/null; then
-        PYTHON_CMD="python"
-    else
-        echo "Error: Python is not installed."
-        exit 1
-    fi
+echo "Building TrueHour Standalone App Bundle for macOS..."
+
+# Detect Python interpreter (>= 3.9)
+PYTHON_CMD=""
+if command -v python3 >/dev/null 2>&1; then
+    PYTHON_CMD="python3"
+elif command -v python >/dev/null 2>&1; then
+    PYTHON_CMD="python"
+else
+    echo "Error: Python 3.9+ is not installed or not in PATH." >&2
+    exit 1
 fi
 
-# Ensure PyInstaller is installed
-$PYTHON_CMD -m pip install pyinstaller PyQt6 pyobjc-framework-AppKit psutil Pillow
+if ! "$PYTHON_CMD" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 9) else 1)'; then
+    PY_VER="$("$PYTHON_CMD" -c 'import sys; print(".".join(map(str, sys.version_info[:3])))')"
+    echo "Error: TrueHour requires Python 3.9 or newer (found $PY_VER)." >&2
+    echo "Install a newer Python via Homebrew (brew install python) or https://www.python.org/downloads/." >&2
+    exit 1
+fi
 
-# Inject build-time configuration to enable telemetry
-echo "TELEMETRY_ENABLED = True" > telemetry_config.py
+# Create or reuse an isolated build virtual environment (PEP 668 / Homebrew safe)
+VENV_DIR=".venv-build"
+if [ ! -x "$VENV_DIR/bin/python" ]; then
+    echo "Creating build virtual environment in $VENV_DIR..."
+    "$PYTHON_CMD" -m venv "$VENV_DIR"
+fi
 
-# Build command using PyInstaller
-echo "Running PyInstaller..."
-$PYTHON_CMD -O -m PyInstaller --noconsole --onedir --windowed --name="TrueHours" --add-data "templates:templates" --exclude-module pytest --exclude-module unittest --exclude-module tkinter --exclude-module pydoc --exclude-module doctest --exclude-module test --exclude-module setuptools --exclude-module pip --exclude-module distutils app.py
+VENV_PY="$VENV_DIR/bin/python"
+echo "Installing dependencies from requirements.txt..."
+"$VENV_PY" -m pip install --upgrade pip
+"$VENV_PY" -m pip install -r requirements.txt
 
-if [ $? -eq 0 ]; then
-    echo "Moving executable bundle to root..."
-    # On macOS, --windowed creates both a standalone binary in dist/TrueHours and TrueHours.app folder in dist/
-    if [ -d "dist/TrueHours.app" ]; then
-        rm -rf ./TrueHours.app
-        mv "dist/TrueHours.app" ./TrueHours.app
-        echo "Clean-up temporary folders..."
-        rm -rf build dist TrueHours.spec telemetry_config.py
-        echo "----------------------------------------"
-        echo "Build Complete!"
-        echo "Your macOS App Bundle is ready: ./TrueHours.app"
-        echo "----------------------------------------"
-    else
-        echo "Error: App bundle TrueHours.app was not created."
-        rm -f telemetry_config.py
-        exit 1
-    fi
+# Generate macOS icon.icns from docs/logo.png when sips + iconutil are available
+if [ -f "docs/logo.png" ] && command -v sips >/dev/null 2>&1 && command -v iconutil >/dev/null 2>&1; then
+    echo "Generating icon.icns from docs/logo.png..."
+    ICONSET_DIR="TrueHour.iconset"
+    rm -rf "$ICONSET_DIR"
+    mkdir -p "$ICONSET_DIR"
+    sips -z 16 16     "docs/logo.png" --out "$ICONSET_DIR/icon_16x16.png"      >/dev/null
+    sips -z 32 32     "docs/logo.png" --out "$ICONSET_DIR/icon_16x16@2x.png"   >/dev/null
+    sips -z 32 32     "docs/logo.png" --out "$ICONSET_DIR/icon_32x32.png"      >/dev/null
+    sips -z 64 64     "docs/logo.png" --out "$ICONSET_DIR/icon_32x32@2x.png"   >/dev/null
+    sips -z 128 128   "docs/logo.png" --out "$ICONSET_DIR/icon_128x128.png"    >/dev/null
+    sips -z 256 256   "docs/logo.png" --out "$ICONSET_DIR/icon_128x128@2x.png" >/dev/null
+    sips -z 256 256   "docs/logo.png" --out "$ICONSET_DIR/icon_256x256.png"    >/dev/null
+    sips -z 512 512   "docs/logo.png" --out "$ICONSET_DIR/icon_256x256@2x.png" >/dev/null
+    sips -z 512 512   "docs/logo.png" --out "$ICONSET_DIR/icon_512x512.png"    >/dev/null
+    sips -z 1024 1024 "docs/logo.png" --out "$ICONSET_DIR/icon_512x512@2x.png" >/dev/null
+    iconutil -c icns "$ICONSET_DIR" -o "icon.icns"
+    rm -rf "$ICONSET_DIR"
 else
-    echo "Build failed."
-    rm -f telemetry_config.py
+    echo "Skipping icon.icns generation (requires docs/logo.png, sips, and iconutil)."
+fi
+
+# Build .app bundle via checked-in TrueHour.spec
+echo "Running PyInstaller with TrueHour.spec..."
+"$VENV_PY" -O -m PyInstaller --noconfirm --clean TrueHour.spec
+
+if [ -d "dist/TrueHour.app" ]; then
+    echo "Moving TrueHour.app bundle to project root..."
+    rm -rf ./TrueHour.app
+    mv "dist/TrueHour.app" ./TrueHour.app
+    echo "Cleaning up temporary build folders..."
+    rm -rf build dist
+    if [ -z "${MACOS_SIGN_IDENTITY:-}" ] && command -v codesign >/dev/null 2>&1; then
+        echo "Applying ad-hoc signature to ./TrueHour.app..."
+        codesign --force --deep --sign - ./TrueHour.app || true
+    fi
+    if [ "$MAKE_DMG" -eq 1 ]; then
+        bash packaging/macos/create_dmg.sh --app ./TrueHour.app
+    fi
+    echo "----------------------------------------"
+    echo "Build Complete!"
+    echo "Your macOS App Bundle is ready: ./TrueHour.app"
+    echo "To also package a drag-and-drop .dmg + .zip, run: ./build_onedir.sh --dmg"
+    echo "If macOS Gatekeeper blocks a transferred copy, run:"
+    echo "  xattr -cr TrueHour.app"
+    echo "----------------------------------------"
+else
+    echo "Error: App bundle dist/TrueHour.app was not created." >&2
     exit 1
 fi

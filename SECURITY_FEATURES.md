@@ -7,8 +7,8 @@ This module adds **tamper-resistant time tracking** to prevent users from manipu
 ### Key Protections
 
 #### 1. **Monotonic Clock Enforcement**
-- Uses `time.monotonic()` which cannot be changed by users
-- Compares monotonic vs system time to detect discrepancies
+- Uses `time.monotonic()` on Windows/Linux and sleep-inclusive `mach_continuous_time()` on macOS (`libSystem.B.dylib`), which cannot be manipulated by user system-clock changes
+- Compares monotonic vs system time to detect backward/forward discrepancies while cleanly handling macOS sleep/wake transitions without false tamper spirals
 - Automatically flags sessions where clocks don't match
 
 #### 2. **Network Time Verification**
@@ -47,8 +47,8 @@ This module adds **tamper-resistant time tracking** to prevent users from manipu
 
 | Attack Method | Protection |
 |--------------|------------|
-| **Changing Windows clock backward** | Monotonic clock continues forward, discrepancy detected |
-| **Changing Windows clock forward** | Network time reveals actual time, flagged as suspicious |
+| **Changing system clock backward (Windows / macOS)** | Monotonic clock (`time.monotonic()` / `mach_continuous_time()`) continues forward, discrepancy detected |
+| **Changing system clock forward (Windows / macOS)** | Network time reveals actual time, flagged as suspicious |
 | **Editing JSON files manually** | Hash chain breaks, integrity check fails |
 | **Time zone manipulation** | UTC network time comparison catches it |
 | **Virtual machine time tricks** | Network sync reveals host time mismatch |
@@ -56,8 +56,8 @@ This module adds **tamper-resistant time tracking** to prevent users from manipu
 ### Files Created
 
 - `secure_time.py` - Core security module
-- `/AppData/TrueHour/time_chain.json` - Cryptographic hash chain
-- `/AppData/TrueHour/security_log.json` - Tamper event log
+- `time_chain.json` - Cryptographic hash chain (stored under `%LOCALAPPDATA%\TrueHour\` on Windows or `~/Library/Application Support/TrueHour/` on macOS)
+- `security_log.json` - Tamper event log (stored in the same platform app data directory)
 
 ### API Usage
 
@@ -122,11 +122,13 @@ However, this implementation provides strong protection against casual cheating 
 
 ### Testing
 
-Run the test script to verify functionality:
+Run the test suite to verify functionality:
 
 ```bash
-python test_secure_time.py
+python -m pytest tests/test_secure_time.py
 ```
+
+*(On macOS, run `python3 -m pytest tests/test_secure_time.py` inside your `.venv`.)*
 
 Expected output shows:
 - ✓ Normal tracking works

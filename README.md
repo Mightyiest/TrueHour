@@ -6,7 +6,7 @@ True Hours automatically monitors your active window to track productivity, calc
 
 ![License](https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-0078D4.svg)
 ![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS-0078D4?logo=windows)
-![Python](https://img.shields.io/badge/python-3.8+-3776AB?logo=python)
+![Python](https://img.shields.io/badge/python-3.9+-3776AB?logo=python)
 
 ---
 
@@ -59,42 +59,50 @@ True Hours automatically monitors your active window to track productivity, calc
     cd TrueHour
     ```
 
-2.  **Install Dependencies:**
-    `requirements.txt` automatically installs platform-specific packages (`pywin32` on Windows, `pyobjc-framework-Cocoa` on macOS) along with `PyQt6`, `psutil`, `cryptography`, and Google Drive OAuth dependencies:
-    ```bash
-    pip install -r requirements.txt
-    ```
+2.  **Install Dependencies (Python 3.9+):**
+    `requirements.txt` automatically installs platform-specific packages (`pywin32` on Windows; `pyobjc-framework-Cocoa` and `pyobjc-framework-Quartz` on macOS) along with `PyQt6`, `psutil`, `cryptography`, `certifi`, and Google Drive OAuth dependencies.
+
+    *   **Windows:**
+        ```bash
+        pip install -r requirements.txt
+        ```
+    *   **macOS (Intel & Apple Silicon — use a virtual environment for Homebrew/PEP 668 compatibility):**
+        ```bash
+        python3 -m venv .venv
+        source .venv/bin/activate
+        pip install -r requirements.txt
+        ```
 
 3.  **Run the Application:**
     *   **Windows:** Use the batch file `run.bat` or run:
         ```bash
         python app.py
         ```
-    *   **macOS:** Run the shell launcher script `./run.sh` (or manually run `python3 app.py`):
+    *   **macOS:** Run the shell launcher script `./run.sh` (automatically detects `.venv` and Python 3.9+):
         ```bash
-        chmod +x run.sh
         ./run.sh
         ```
+        *(Zero macOS TCC permissions — no Accessibility, Screen Recording, or Automation prompts — are required for core foreground app tracking and idle detection.)*
 
 ### Option 2: Build Standalone Executable (.exe or .app)
 
 If you want to package a standalone binary that runs without requiring Python to be installed:
 
-1.  **Install Build Dependencies:**
-    ```bash
-    pip install -r requirements.txt
-    ```
+1.  **Windows (`.exe`):**
+    Install dependencies (`pip install -r requirements.txt`), then double-click `build_official.bat` (`--onefile`) or `build_official_onedir.bat` (`--onedir` for instant startup without extraction overhead).
 
-2.  **Build Binary:**
-    *   **Windows:**
-        Double-click `build_official.bat` (`--onefile`) or `build_official_onedir.bat` (`--onedir` for instant startup without extraction overhead).
-    *   **macOS:**
-        Run the build script `./build.sh` (`--onefile`) or `./build_onedir.sh` (`--onedir`):
-        ```bash
-        chmod +x build.sh
-        ./build.sh
-        ```
-        *(This automatically installs dependencies, runs PyInstaller, cleans up temp files, and places a standard double-clickable `TrueHours.app` bundle in your root directory!)*
+2.  **macOS (`.app` Bundle & `.dmg` Installer — Intel & Apple Silicon):**
+    *   **Pre-Built Installer (Recommended for End Users):** Download the `.dmg` matching your Mac from **GitHub Releases** or **GitHub Actions** (`x86_64` for older Intel Macs, `arm64` for Apple Silicon M1/M2/M3/M4 Macs), drag `TrueHour` to `Applications`, and follow the one-time Gatekeeper step inside `How to Open TrueHour.txt` (no Terminal required — **Right-click → Open** on macOS 12–14, or **System Settings → Privacy & Security → Open Anyway** on macOS 15+).
+    *   **Build Locally from Source:** Run `./build_onedir.sh` (add `--dmg` to also create a `.dmg` and portable `.zip`, or run `./build.sh` which delegates to `build_onedir.sh`):
+    ```bash
+    ./build_onedir.sh --dmg
+    ```
+    *(This creates an isolated `.venv-build` virtual environment safe for Homebrew Python/PEP 668, installs `requirements.txt`, generates `icon.icns` from `docs/logo.png`, bundles `templates/`, `icon.ico`, and `certifi` certificates via `TrueHour.spec`, ad-hoc signs `./TrueHour.app`, and packages a drag-and-drop `.dmg` + portable `.zip` into `release-artifacts/`.)*
+
+    *Tip for transferred/unsigned macOS builds (if preferred over System Settings):*
+    ```bash
+    xattr -cr TrueHour.app
+    ```
 
 ---
 
@@ -125,8 +133,9 @@ TrueHour/
 ├── run.bat / run.sh           # Windows / macOS launcher scripts
 ├── build_official.bat         # Windows PyInstaller --onefile build script
 ├── build_official_onedir.bat  # Windows PyInstaller --onedir build script
-├── build.sh / build_onedir.sh # macOS PyInstaller build scripts
-├── requirements.txt           # Python dependencies
+├── build.sh / build_onedir.sh # macOS PyInstaller .app build scripts
+├── TrueHour.spec              # PyInstaller macOS .app bundle specification
+├── requirements.txt           # Python dependencies (Python 3.9+)
 ├── CHANGELOG.md               # Full release history
 ├── SECURITY_FEATURES.md       # Detailed documentation of anti-tamper protections
 └── README.md                  # This file
@@ -136,16 +145,17 @@ TrueHour/
 
 ## ⚙️ Configuration & Customization
 
-True Hours stores user data in the local app data directory:
-`%LOCALAPPDATA%\TrueHour` (or `~\TrueHour` if env var is missing).
+True Hours stores user data in the platform's local app data directory:
+*   **Windows:** `%LOCALAPPDATA%\TrueHour` (or `~\TrueHour` if env var is missing).
+*   **macOS:** `~/Library/Application Support/TrueHour` (automatically preserves legacy `~/TrueHour` if already populated).
 
 ### 1. Auto-Excluded Apps
-True Hours comes with a default list of system apps to ignore (e.g., `explorer.exe`, `svchost.exe`). You can customize this list. Additionally, TrueHour automatically ignores its own window using real-time PID detection, ensuring your tracking sessions aren't interrupted when you open the app to check your progress.
+True Hours comes with a default list of system apps to ignore on Windows (e.g., `explorer.exe`, `svchost.exe`) and macOS (e.g., `Finder`, `Dock`, `loginwindow`, `ScreenSaverEngine`). You can customize this list. Additionally, TrueHour automatically ignores its own window using real-time PID detection, ensuring your tracking sessions aren't interrupted when you open the app to check your progress.
 
 1.  Open **Settings** in the app.
 2.  Click **"Edit Auto-Exclusions"**.
 3.  This opens `auto_excluded_apps.txt`.
-4.  Add or remove `.exe` names (one per line). Lines starting with `#` are comments.
+4.  Add or remove app names (one per line; `.exe` and `.app` suffixes are normalized automatically). Lines starting with `#` are comments.
 5.  Click **"Reload"** in Settings to apply changes immediately without restarting.
 
 ### 2. Name Overrides

@@ -1,10 +1,61 @@
 import os
+import sys
+import re
+import socket
+import platform
+import subprocess
 import hashlib
 import base64
 import logging
 import functools
 
 logger = logging.getLogger(__name__)
+
+# Bounded in-memory map from hardware-UUID derived macOS key -> legacy fallback keys
+# for seamless decryption-only migration of pre-fix macOS encrypted settings.
+_DARWIN_LEGACY_KEY_MAP: dict[str, list[str]] = {}
+_DARWIN_LEGACY_MAP_MAX = 64
+
+
+@functools.lru_cache(maxsize=1)
+def _get_darwin_machine_id() -> str:
+    """Return a stable macOS hardware UUID (IOPlatformUUID), falling back to hostname."""
+    try:
+        result = subprocess.run(
+            ["ioreg", "-rd1", "-c", "IOPlatformExpertDevice"],
+            capture_output=True,
+            text=True,
+            timeout=3,
+            check=False,
+        )
+        if result.returncode == 0 and result.stdout:
+            match = re.search(r'"IOPlatformUUID"\s*=\s*"([^"]+)"', result.stdout)
+            if match:
+                uuid_val = match.group(1).strip()
+                if uuid_val:
+                    return uuid_val
+    except Exception as e:
+        logger.debug("Failed to read IOPlatformUUID via ioreg: %s", e)
+
+    try:
+        host = socket.gethostname()
+        if host:
+            return host
+    except Exception:
+        pass
+
+    return platform.node() or "default_host"
+
+
+def _get_legacy_darwin_key(seed: str) -> str:
+    """Derives the legacy macOS key (HOSTNAME env or 'default_host') for migration."""
+    if not seed:
+        return "default_key_seed"
+    legacy_id = os.environ.get("COMPUTERNAME", "") or os.environ.get(
+        "HOSTNAME", "default_host"
+    )
+    combined = f"{seed}:{legacy_id}"
+    return hashlib.sha256(combined.encode("utf-8")).hexdigest()
 
 
 def _get_portable_key(seed: str) -> str:
@@ -16,10 +67,39 @@ def _get_portable_key(seed: str) -> str:
 
 
 def _get_secure_key(seed: str) -> str:
-    """Derives a machine-bound encryption key using the local COMPUTERNAME or HOSTNAME."""
+    """Derives a machine-bound encryption key using a stable platform machine ID."""
     if not seed:
         logger.warning("_get_secure_key called with empty seed; falling back to default key seed.")
         return "default_key_seed"
+    if sys.platform == "darwin":
+        machine_id = _get_darwin_machine_id()
+        combined = f"{seed}:{machine_id}"
+        derived = hashlib.sha256(combined.encode("utf-8")).hexdigest()
+
+        # Record legacy macOS keys (HOSTNAME env and 'default_host') for decryption migration
+        legacy_candidates = []
+        legacy_env_key = _get_legacy_darwin_key(seed)
+        if legacy_env_key != derived:
+            legacy_candidates.append(legacy_env_key)
+        default_host_key = hashlib.sha256(
+            f"{seed}:default_host".encode("utf-8")
+        ).hexdigest()
+        if default_host_key != derived and default_host_key not in legacy_candidates:
+            legacy_candidates.append(default_host_key)
+
+        if legacy_candidates:
+            if (
+                derived not in _DARWIN_LEGACY_KEY_MAP
+                and len(_DARWIN_LEGACY_KEY_MAP) >= _DARWIN_LEGACY_MAP_MAX
+            ):
+                try:
+                    _DARWIN_LEGACY_KEY_MAP.pop(next(iter(_DARWIN_LEGACY_KEY_MAP)))
+                except Exception:
+                    _DARWIN_LEGACY_KEY_MAP.clear()
+            _DARWIN_LEGACY_KEY_MAP[derived] = legacy_candidates
+
+        return derived
+
     machine_id = os.environ.get("COMPUTERNAME", "") or os.environ.get(
         "HOSTNAME", "default_host"
     )
@@ -116,6 +196,22 @@ def _decrypt_string(
             return dec_bytes.decode("utf-8")
         except Exception:
             pass
+
+        # Attempt 3 (macOS migration): Decryption-only fallback for data encrypted before IOPlatformUUID
+        if sys.platform == "darwin":
+            for legacy_key in _DARWIN_LEGACY_KEY_MAP.get(key, ()):
+                for iters in (600000, 100000):
+                    try:
+                        fernet_key_mac = _derive_fernet_key(
+                            legacy_key, salt=salt, iterations=iters
+                        )
+                        dec_bytes = Fernet(fernet_key_mac).decrypt(raw_payload)
+                        logger.debug(
+                            "Decrypted macOS data using legacy machine key fallback."
+                        )
+                        return dec_bytes.decode("utf-8")
+                    except Exception:
+                        continue
 
         logger.error("Fernet decryption failed in _decrypt_string: Invalid key or corrupt ciphertext")
         return ""

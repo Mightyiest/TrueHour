@@ -5,6 +5,7 @@ applications across tracking categories without needing to start a live session 
 """
 
 import os
+import sys
 import logging
 from PyQt6.QtCore import Qt, pyqtSignal, QTimer, QSize
 from PyQt6.QtWidgets import (
@@ -27,7 +28,7 @@ import json
 import shutil
 from PyQt6.QtGui import QFont, QPixmap, QPainter, QColor, QBrush
 
-from theme import apply_dialog_theme, get_theme_colors, get_tag_color
+from theme import apply_dialog_theme, get_theme_colors, get_tag_color, QSS_FONT_FAMILY
 from widgets.ui_utils import center_window
 from utils.icon_utils import get_native_icon_pixmap
 from config import get_app_data_dir
@@ -89,14 +90,14 @@ class CategoriesDialog(QDialog):
 
         title = QLabel("🏷️ Manage Categories & Assigned Applications", self)
         title.setStyleSheet(
-            f"font-family: 'Segoe UI'; font-size: 16px; font-weight: bold; color: {self._colors['text_primary']};"
+            f"font-family: {QSS_FONT_FAMILY}; font-size: 16px; font-weight: bold; color: {self._colors['text_primary']};"
         )
         subtitle = QLabel(
             "Configure categories and assign your applications directly before starting tracking.",
             self,
         )
         subtitle.setStyleSheet(
-            f"font-family: 'Segoe UI'; font-size: 12px; color: {self._colors['text_secondary']};"
+            f"font-family: {QSS_FONT_FAMILY}; font-size: 12px; color: {self._colors['text_secondary']};"
         )
 
         header_text_layout.addWidget(title)
@@ -121,7 +122,7 @@ class CategoriesDialog(QDialog):
 
         left_header = QLabel("CATEGORIES", left_widget)
         left_header.setStyleSheet(
-            f"font-family: 'Segoe UI'; font-size: 11px; font-weight: bold; letter-spacing: 0.5px; color: {self._colors['text_secondary']};"
+            f"font-family: {QSS_FONT_FAMILY}; font-size: 11px; font-weight: bold; letter-spacing: 0.5px; color: {self._colors['text_secondary']};"
         )
         left_layout.addWidget(left_header)
 
@@ -182,11 +183,11 @@ class CategoriesDialog(QDialog):
         # Right Header: Selected Category Title & Stats
         self.detail_header = QLabel("All Applications", right_widget)
         self.detail_header.setStyleSheet(
-            f"font-family: 'Segoe UI'; font-size: 15px; font-weight: bold; color: {self._colors['text_primary']};"
+            f"font-family: {QSS_FONT_FAMILY}; font-size: 15px; font-weight: bold; color: {self._colors['text_primary']};"
         )
         self.detail_subtitle = QLabel("Overview of all application assignments", right_widget)
         self.detail_subtitle.setStyleSheet(
-            f"font-family: 'Segoe UI'; font-size: 12px; color: {self._colors['text_secondary']};"
+            f"font-family: {QSS_FONT_FAMILY}; font-size: 12px; color: {self._colors['text_secondary']};"
         )
 
         header_box = QVBoxLayout()
@@ -206,7 +207,7 @@ class CategoriesDialog(QDialog):
 
         assign_title = QLabel("ASSIGN AN APPLICATION", assign_card)
         assign_title.setStyleSheet(
-            f"font-family: 'Segoe UI'; font-size: 10px; font-weight: bold; letter-spacing: 0.5px; color: {self._colors['text_secondary']};"
+            f"font-family: {QSS_FONT_FAMILY}; font-size: 10px; font-weight: bold; letter-spacing: 0.5px; color: {self._colors['text_secondary']};"
         )
         assign_layout.addWidget(assign_title)
 
@@ -245,7 +246,7 @@ class CategoriesDialog(QDialog):
 
         self.app_count_lbl = QLabel("0 apps", right_widget)
         self.app_count_lbl.setStyleSheet(
-            f"font-family: 'Segoe UI'; font-size: 12px; font-weight: 600; color: {self._colors['text_secondary']};"
+            f"font-family: {QSS_FONT_FAMILY}; font-size: 12px; font-weight: 600; color: {self._colors['text_secondary']};"
         )
         apps_search_row.addWidget(self.app_count_lbl)
         right_layout.addLayout(apps_search_row)
@@ -383,7 +384,7 @@ class CategoriesDialog(QDialog):
         lbl = QLabel(name, row)
         lbl.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         lbl.setStyleSheet(
-            f"font-family: 'Segoe UI'; font-size: 13px; font-weight: {lbl_font_weight}; color: {self._colors['text_primary']}; background: none; border: none;"
+            f"font-family: {QSS_FONT_FAMILY}; font-size: 13px; font-weight: {lbl_font_weight}; color: {self._colors['text_primary']}; background: none; border: none;"
         )
         layout.addWidget(lbl, 1)
 
@@ -401,7 +402,7 @@ class CategoriesDialog(QDialog):
                 padding: 1px 6px;
                 font-size: 11px;
                 font-weight: 600;
-                font-family: 'Segoe UI';
+                font-family: {QSS_FONT_FAMILY};
                 border: none;
             }}
         """)
@@ -474,7 +475,7 @@ class CategoriesDialog(QDialog):
         if self._selected_category == ALL_APPS_ID:
             self.detail_header.setText("★ All Configured Applications")
             self.detail_header.setStyleSheet(
-                f"font-family: 'Segoe UI'; font-size: 15px; font-weight: bold; color: {self._colors['text_primary']};"
+                f"font-family: {QSS_FONT_FAMILY}; font-size: 15px; font-weight: bold; color: {self._colors['text_primary']};"
             )
             self.detail_subtitle.setText(f"Showing all {len(all_mappings)} mapped applications across all categories.")
             apps_to_display = [(app, tag) for app, tag in all_mappings.items()]
@@ -483,7 +484,7 @@ class CategoriesDialog(QDialog):
             color = get_tag_color(cat_name)
             self.detail_header.setText(f"● {cat_name}")
             self.detail_header.setStyleSheet(
-                f"font-family: 'Segoe UI'; font-size: 16px; font-weight: bold; color: {color};"
+                f"font-family: {QSS_FONT_FAMILY}; font-size: 16px; font-weight: bold; color: {color};"
             )
             apps_to_display = [(app, tag) for app, tag in all_mappings.items() if tag == cat_name]
             self.detail_subtitle.setText(
@@ -520,14 +521,14 @@ class CategoriesDialog(QDialog):
             )
             empty_lbl = QLabel(msg, empty_frame)
             empty_lbl.setStyleSheet(
-                f"font-family: 'Segoe UI'; font-size: 13px; font-weight: 600; color: {self._colors['text_primary']}; margin-top: 6px;"
+                f"font-family: {QSS_FONT_FAMILY}; font-size: 13px; font-weight: 600; color: {self._colors['text_primary']}; margin-top: 6px;"
             )
             empty_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
             empty_layout.addWidget(empty_lbl)
 
             hint = QLabel("Type an application name above and click 'Assign to Category' to add one.", empty_frame)
             hint.setStyleSheet(
-                f"font-family: 'Segoe UI'; font-size: 11px; color: {self._colors['text_secondary']};"
+                f"font-family: {QSS_FONT_FAMILY}; font-size: 11px; color: {self._colors['text_secondary']};"
             )
             hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
             empty_layout.addWidget(hint)
@@ -579,7 +580,7 @@ class CategoriesDialog(QDialog):
         # App Name
         name_lbl = QLabel(app_name, row)
         name_lbl.setStyleSheet(
-            f"font-family: 'Segoe UI'; font-size: 13px; font-weight: 600; color: {self._colors['text_primary']}; background: transparent; border: none; padding: 0px;"
+            f"font-family: {QSS_FONT_FAMILY}; font-size: 13px; font-weight: 600; color: {self._colors['text_primary']}; background: transparent; border: none; padding: 0px;"
         )
         layout.addWidget(name_lbl, 1)
 
@@ -675,8 +676,35 @@ class CategoriesDialog(QDialog):
             pass
         return ""
 
+    def _resolve_macos_app_bundle(self, app_name: str) -> str:
+        """Locate a matching .app bundle in standard macOS Applications directories."""
+        clean = app_name.lower().strip()
+        if clean.endswith(".app"):
+            clean = clean[:-4]
+        clean_compact = clean.replace(" ", "")
+        search_dirs = [
+            "/Applications",
+            "/System/Applications",
+            os.path.expanduser("~/Applications"),
+            "/Applications/Utilities",
+            "/System/Applications/Utilities",
+        ]
+        for base in search_dirs:
+            if not os.path.isdir(base):
+                continue
+            try:
+                for entry in os.listdir(base):
+                    if not entry.lower().endswith(".app"):
+                        continue
+                    stem = entry[:-4].lower()
+                    if stem == clean or stem.replace(" ", "") == clean_compact:
+                        return os.path.join(base, entry)
+            except Exception:
+                continue
+        return ""
+
     def _resolve_app_exe_path(self, app_name: str) -> str:
-        """Find executable path for an application name with fallbacks."""
+        """Find executable or macOS .app bundle path for an application name with fallbacks."""
         clean = app_name.lower().strip()
         if clean in self._known_exe_paths:
             alive = self._find_alive_path(self._known_exe_paths[clean])
@@ -691,13 +719,19 @@ class CategoriesDialog(QDialog):
                     self._known_exe_paths[clean] = alive
                     return alive
 
+        if sys.platform == "darwin":
+            bundle = self._resolve_macos_app_bundle(app_name)
+            if bundle:
+                self._known_exe_paths[clean] = bundle
+                return bundle
+
         # Check system PATH
         cand = shutil.which(clean)
         if cand and os.path.exists(cand):
             self._known_exe_paths[clean] = cand
             return cand
 
-        if not clean.endswith(".exe"):
+        if sys.platform == "win32" and not clean.endswith(".exe"):
             cand = shutil.which(clean + ".exe")
             if cand and os.path.exists(cand):
                 self._known_exe_paths[clean] = cand
@@ -720,8 +754,9 @@ class CategoriesDialog(QDialog):
         return pix
 
     def _create_fallback_icon(self, color_hex: str) -> QPixmap:
-        """Paint a crisp 20x20 vector circle badge with category accent color."""
-        pix = QPixmap(20, 20)
+        """Paint a crisp 2x Retina 20x20 vector circle badge with category accent color."""
+        pix = QPixmap(40, 40)
+        pix.setDevicePixelRatio(2.0)
         pix.fill(Qt.GlobalColor.transparent)
         painter = QPainter(pix)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)

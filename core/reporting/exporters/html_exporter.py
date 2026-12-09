@@ -79,7 +79,7 @@ class HTMLExporter(BaseExporter):
             --border: #E5E7EB;
         }}
         body {{
-            font-family: 'Segoe UI', system-ui, sans-serif;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
             background: var(--bg-body);
             color: var(--text-main);
             margin: 0;

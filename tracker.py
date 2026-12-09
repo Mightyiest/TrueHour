@@ -5,6 +5,7 @@ Includes tamper-resistant time tracking with monotonic clocks and hash chaining.
 """
 
 import logging
+import math
 import os
 import platform as _platform
 import sys
@@ -16,13 +17,58 @@ import shutil
 from datetime import datetime, timedelta
 from typing import Optional
 
+import config
 from appinfo import get_foreground_app_info
 from config import get_app_data_dir, DynamicPath
 from secure_time import get_detector, reset_detector
 
+# Configure logging for security events
+logger = logging.getLogger(__name__)
+logger.setLevel(logging.WARNING)
+if not logger.handlers:
+    handler = logging.StreamHandler()
+    handler.setFormatter(
+        logging.Formatter("%(asctime)s - %(name)s - %(levelname)s - %(message)s")
+    )
+    logger.addHandler(handler)
+
+_CG_IDLE_LOCK = threading.Lock()
+_CG_IDLE_INITIALIZED = False
+_CG_IDLE_FUNC = None
+_IDLE_FALLBACK_LOGGED = False
+
+
+def _init_darwin_idle_func():
+    """Load and cache CoreGraphics CGEventSourceSecondsSinceLastEventType once on macOS."""
+    global _CG_IDLE_INITIALIZED, _CG_IDLE_FUNC
+    if _CG_IDLE_INITIALIZED:
+        return
+    with _CG_IDLE_LOCK:
+        if _CG_IDLE_INITIALIZED:
+            return
+        try:
+            import ctypes.util
+
+            lib_path = ctypes.util.find_library("CoreGraphics")
+            if not lib_path:
+                lib_path = (
+                    "/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics"
+                )
+            cg = _ctypes.CDLL(lib_path)
+            fn = cg.CGEventSourceSecondsSinceLastEventType
+            fn.restype = _ctypes.c_double
+            fn.argtypes = [_ctypes.c_int32, _ctypes.c_uint32]
+            _CG_IDLE_FUNC = fn
+        except Exception as e:
+            logger.debug(f"Failed to load CoreGraphics via ctypes: {e}")
+            _CG_IDLE_FUNC = None
+        finally:
+            _CG_IDLE_INITIALIZED = True
+
 
 def _get_idle_seconds():
     """Return seconds since last mouse/keyboard input (cross-platform)."""
+    global _IDLE_FALLBACK_LOGGED
     if sys.platform == "win32":
         try:
 
@@ -37,56 +83,44 @@ def _get_idle_seconds():
         except Exception:
             return 0.0
     elif sys.platform == "darwin":
-        try:
-            # Load CoreGraphics library via ctypes (requires no extra python packages)
-            import ctypes.util
-
-            lib_path = ctypes.util.find_library("CoreGraphics")
-            if not lib_path:
-                lib_path = (
-                    "/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics"
-                )
-            cg = _ctypes.CDLL(lib_path)
-
-            # CGEventSourceSecondsSinceLastEventType is double CGEventSourceSecondsSinceLastEventType(int, int)
-            cg.CGEventSourceSecondsSinceLastEventType.restype = _ctypes.c_double
-            cg.CGEventSourceSecondsSinceLastEventType.argtypes = [
-                _ctypes.c_int32,
-                _ctypes.c_uint32,
-            ]
-
-            # kCGEventSourceStateCombinedSessionState = 0
-            # kCGAnyInputEventType = ~0 (0xFFFFFFFF)
-            idle_seconds = cg.CGEventSourceSecondsSinceLastEventType(0, 0xFFFFFFFF)
-            return float(idle_seconds)
-        except Exception:
-            # Fallback to Quartz (PyObjC) if ctypes CoreGraphics load failed
+        # kCGEventSourceStateHIDSystemState = 1
+        # kCGAnyInputEventType = ~0 (0xFFFFFFFF)
+        if not _CG_IDLE_INITIALIZED:
+            _init_darwin_idle_func()
+        if _CG_IDLE_FUNC is not None:
             try:
-                from Quartz import (
-                    CGEventSourceSecondsSinceLastEventType,
-                    kCGEventSourceStateCombinedSessionState,
-                    kCGAnyInputEventType,
-                )
-
-                return float(
-                    CGEventSourceSecondsSinceLastEventType(
-                        kCGEventSourceStateCombinedSessionState, kCGAnyInputEventType
-                    )
-                )
-            except Exception:
+                val = float(_CG_IDLE_FUNC(1, 0xFFFFFFFF))
+                if math.isfinite(val) and 0.0 <= val < 1e9:
+                    return val
                 return 0.0
+            except Exception as e:
+                logger.debug(f"CoreGraphics idle query failed: {e}")
+
+        # Fallback to Quartz (PyObjC) if ctypes CoreGraphics failed
+        try:
+            # pyrefly: ignore [missing-import]
+            from Quartz import (
+                CGEventSourceSecondsSinceLastEventType,
+                kCGEventSourceStateHIDSystemState,
+                kCGAnyInputEventType,
+            )
+
+            val = float(
+                CGEventSourceSecondsSinceLastEventType(
+                    kCGEventSourceStateHIDSystemState, kCGAnyInputEventType
+                )
+            )
+            if math.isfinite(val) and 0.0 <= val < 1e9:
+                return val
+            return 0.0
+        except Exception as e:
+            if not _IDLE_FALLBACK_LOGGED:
+                _IDLE_FALLBACK_LOGGED = True
+                logger.warning(
+                    f"macOS idle detection unavailable (CoreGraphics and Quartz failed): {e}"
+                )
+            return 0.0
     return 0.0
-
-
-# Configure logging for security events
-logger = logging.getLogger(__name__)
-logger.setLevel(logging.WARNING)
-if not logger.handlers:
-    handler = logging.StreamHandler()
-    handler.setFormatter(
-        logging.Formatter("%(asctime)s - %(name)s - %(levelname)s - %(message)s")
-    )
-    logger.addHandler(handler)
 
 # ── Auto-Exclusion Setup ──────────────────────────────────────────────
 
@@ -124,15 +158,23 @@ NotificationCenter
 ControlCenter
 Spotlight
 WindowManager
+ScreenSaverEngine
+LockScreen
+SecurityAgent
+UserNotificationCenter
 
 # ── macOS Utilities (brief use, not real work) ────────────────────
 Activity Monitor
-Terminal
 Console
 System Settings
 System Preferences
 Keychain Access
 Screen Sharing
+
+# ── Terminal / Command Line ───────────────────────────────────────
+# Commented out by default because developers may use Terminal.
+# Uncomment to exclude:
+# Terminal
 
 # ── Audio & Core services ─────────────────────────────────────────
 coreaudiod
@@ -256,6 +298,48 @@ _AUTO_EXCLUDED_EXES = set()  # must be declared before any function references i
 _AUTO_EXCLUDED_LOCK = threading.Lock()  # thread-safe access to _AUTO_EXCLUDED_EXES
 
 
+def _normalize_app_identifier(value: str) -> str:
+    """Normalize an executable path, bundle path, or app name by stripping trailing slashes and .app/.exe."""
+    if not value:
+        return ""
+    cleaned = value.strip().rstrip("/\\")
+    if not cleaned:
+        return ""
+    name = os.path.basename(cleaned).lower()
+    if name.endswith(".exe") or name.endswith(".app"):
+        name = name[:-4]
+    return name.strip()
+
+
+def _extract_bundle_identifier(exe_path: str) -> str:
+    """If exe_path points inside a macOS .app bundle, return the normalized .app bundle name."""
+    if not exe_path:
+        return ""
+    cleaned = exe_path.strip().rstrip("/\\")
+    parts = cleaned.replace("\\", "/").split("/")
+    for part in parts:
+        lower = part.lower()
+        if lower.endswith(".app"):
+            return lower[:-4].strip()
+    return ""
+
+
+def _parse_excluded_line(line: str, is_windows: bool) -> str:
+    """Normalize a single entry line from auto_excluded_apps.txt."""
+    entry = line.strip().lower()
+    if not entry or entry.startswith("#") or not entry[0].isalnum():
+        return ""
+    if is_windows:
+        if entry.endswith(".app"):
+            entry = entry[:-4]
+        if not entry.endswith(".exe"):
+            entry += ".exe"
+    else:
+        if entry.endswith(".app") or entry.endswith(".exe"):
+            entry = entry[:-4]
+    return entry.strip()
+
+
 def create_auto_excluded_if_missing():
     """Generate default auto_excluded_apps.txt on first launch only.
     If file already exists, make sure all default system apps are present, but don't overwrite user edits."""
@@ -263,7 +347,28 @@ def create_auto_excluded_if_missing():
         try:
             with open(AUTO_EXCLUDE_FILE, "r", encoding="utf-8") as f:
                 content = f.read()
-            content_lower = content.lower()
+
+            # Build set of normalized entries present in the file (including user-commented-out entries)
+            present_entries = set()
+            for raw_line in content.splitlines():
+                stripped = raw_line.strip()
+                if not stripped:
+                    continue
+                if stripped.startswith("#"):
+                    candidate = stripped.lstrip("#").strip().lower()
+                    if (
+                        candidate
+                        and candidate[0].isalnum()
+                        and not any(ch in candidate for ch in ":=")
+                    ):
+                        if candidate.endswith((".exe", ".app")):
+                            candidate = candidate[:-4]
+                        present_entries.add(candidate.strip())
+                else:
+                    candidate = stripped.lower()
+                    if candidate.endswith((".exe", ".app")):
+                        candidate = candidate[:-4]
+                    present_entries.add(candidate.strip())
 
             # Extract all default active executables/apps from _DEFAULT_AUTO_EXCLUDED
             default_apps = []
@@ -279,12 +384,10 @@ def create_auto_excluded_if_missing():
             missing_additions = []
             for raw_name, exe_name in default_apps:
                 base_name = (
-                    exe_name[:-4]
-                    if (is_windows and exe_name.endswith(".exe"))
-                    else exe_name
-                )
-                # Check if this app/process is present in the file
-                if base_name not in content_lower:
+                    exe_name[:-4] if exe_name.endswith((".exe", ".app")) else exe_name
+                ).strip()
+                # Check parsed normalized entries rather than raw substring search
+                if base_name not in present_entries:
                     missing_additions.append(raw_name)
 
             if missing_additions:
@@ -326,13 +429,12 @@ def _load_auto_excluded():
         if not abs_file.startswith(app_data_dir):
             logger.error(f"Invalid auto-exclude file path: {AUTO_EXCLUDE_FILE}")
             return
+        is_windows = _SYSTEM == "Windows"
         with open(AUTO_EXCLUDE_FILE, "r", encoding="utf-8") as f:
             for line in f:
-                line = line.strip().lower()
-                if line and not line.startswith("#") and line[0].isalnum():
-                    if _SYSTEM == "Windows" and not line.endswith(".exe"):
-                        line += ".exe"
-                    _AUTO_EXCLUDED_EXES.add(line)
+                entry = _parse_excluded_line(line, is_windows)
+                if entry:
+                    _AUTO_EXCLUDED_EXES.add(entry)
     except (OSError, IOError) as e:
         logger.warning(f"Failed to load auto-exclude file: {e}")
 
@@ -357,13 +459,12 @@ def reload_auto_excluded():
                     f"Invalid auto-exclude file path during reload: {AUTO_EXCLUDE_FILE}"
                 )
                 return False
+            is_windows = _SYSTEM == "Windows"
             with open(AUTO_EXCLUDE_FILE, "r", encoding="utf-8") as f:
                 for line in f:
-                    line = line.strip().lower()
-                    if line and not line.startswith("#") and line[0].isalnum():
-                        if _SYSTEM == "Windows" and not line.endswith(".exe"):
-                            line += ".exe"
-                        new_set.add(line)
+                    entry = _parse_excluded_line(line, is_windows)
+                    if entry:
+                        new_set.add(entry)
         except (OSError, IOError) as e:
             logger.warning(f"Failed to reload auto-exclude file: {e}")
             return False  # File read failed — keep existing exclusions
@@ -379,8 +480,8 @@ def reload_auto_excluded():
 _auto_excluded_loaded = False
 
 
-def _is_auto_excluded(exe_path):
-    """Return True if this exe should be completely ignored by the tracker."""
+def _is_auto_excluded(exe_path, app_name=""):
+    """Return True if this exe or app name should be completely ignored by the tracker."""
     global _auto_excluded_loaded
     if not _auto_excluded_loaded:
         try:
@@ -390,13 +491,43 @@ def _is_auto_excluded(exe_path):
             logger.warning(f"Failed lazy load auto excluded: {e}")
         _auto_excluded_loaded = True
 
+    candidates = set()
     if exe_path:
-        exe_name = os.path.basename(exe_path).lower()
-        if exe_name in ("truehour.exe", "truehour"):
+        cleaned = exe_path.strip().rstrip("/\\")
+        raw_exe = os.path.basename(cleaned).lower() if cleaned else ""
+        norm_exe = _normalize_app_identifier(exe_path)
+        bundle_norm = _extract_bundle_identifier(exe_path)
+
+        if (
+            raw_exe in ("truehour.exe", "truehour", "truehour.app")
+            or norm_exe == "truehour"
+            or bundle_norm == "truehour"
+        ):
             return True
-        # Fast path: check set membership without lock (set lookups are thread-safe for reads)
-        return exe_name in _AUTO_EXCLUDED_EXES
-    return False
+
+        for cand in (raw_exe, norm_exe, bundle_norm):
+            if cand:
+                candidates.add(cand)
+                if _SYSTEM == "Windows" and not cand.endswith(".exe"):
+                    candidates.add(cand + ".exe")
+
+    if app_name:
+        raw_app = app_name.strip().lower()
+        norm_app = raw_app[:-4].strip() if raw_app.endswith((".exe", ".app")) else raw_app
+        if norm_app == "truehour":
+            return True
+        for cand in (raw_app, norm_app):
+            if cand:
+                candidates.add(cand)
+                if _SYSTEM == "Windows" and not cand.endswith(".exe"):
+                    candidates.add(cand + ".exe")
+
+    if not candidates:
+        return False
+
+    # Fast path: check set membership without lock (set lookups are thread-safe for reads)
+    excluded = _AUTO_EXCLUDED_EXES
+    return any(cand in excluded for cand in candidates)
 
 
 # Deferred from module load to lazy execution inside _is_auto_excluded
@@ -700,16 +831,16 @@ class TagManager:
         company_lower = ""
         product_lower = ""
 
+        bundle_category = ""
         if exe_path:
-            exe_name = os.path.basename(exe_path).lower()
-            if exe_name.endswith(".exe"):
-                exe_name = exe_name[:-4]
+            exe_name = _normalize_app_identifier(exe_path)
 
             # Local imports to prevent circular dependency
             from appinfo import (
                 _get_file_description,
                 get_company_name,
                 get_product_name,
+                get_bundle_category,
             )
 
             desc = _get_file_description(exe_path)
@@ -724,7 +855,29 @@ class TagManager:
             if prod:
                 product_lower = prod.lower().strip()
 
+            cat = get_bundle_category(exe_path)
+            if cat:
+                bundle_category = cat.lower().strip()
+
         scores = {cat: 0.0 for cat in self.KEYWORDS}
+
+        # 0. macOS Info.plist LSApplicationCategoryType mapping
+        if bundle_category:
+            _MACOS_CATEGORY_MAP = {
+                "developer-tools": ("Development", 5.0),
+                "graphics-design": ("Design", 5.0),
+                "photography": ("Design", 4.0),
+                "video": ("Design", 4.0),
+                "social-networking": ("Communication", 5.0),
+                "business": ("Management", 4.0),
+                "finance": ("Management", 3.0),
+                "reference": ("Research", 4.0),
+                "education": ("Research", 3.0),
+                "productivity": ("Documentation", 2.0),
+            }
+            mapped = _MACOS_CATEGORY_MAP.get(bundle_category)
+            if mapped:
+                scores[mapped[0]] += mapped[1]
 
         # 1. High priority company/brand mappings
         if (
@@ -817,15 +970,28 @@ class TagManager:
                     search_query = desc
 
             url = f"https://api.duckduckgo.com/?q={urllib.parse.quote(search_query)}&format=json&no_html=1&skip_disambig=1"
+            if sys.platform == "darwin":
+                user_agent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) TrueHour/1.0"
+            elif sys.platform == "win32":
+                user_agent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) TrueHour/1.0"
+            else:
+                user_agent = "Mozilla/5.0 (X11; Linux x86_64) TrueHour/1.0"
             req = urllib.request.Request(
                 url,
-                headers={
-                    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) TrueHour/1.0"
-                },
+                headers={"User-Agent": user_agent},
             )
 
-            # Create SSL context with certificate verification (matches secure_time.py)
-            ssl_context = ssl.create_default_context()
+            # Create SSL context with certificate verification (via config.get_ssl_context)
+            ssl_getter = getattr(config, "get_ssl_context", None)
+            if callable(ssl_getter):
+                ssl_context = ssl_getter()
+            else:
+                try:
+                    import certifi
+
+                    ssl_context = ssl.create_default_context(cafile=certifi.where())
+                except Exception:
+                    ssl_context = ssl.create_default_context()
 
             # Query DuckDuckGo API with SSL verification and 3.0s timeout
             with urllib.request.urlopen(
@@ -971,6 +1137,68 @@ class AppTracker:
         # None = fresh start or crash recovery. dict = resumed from Session Manager.
         self.resume_snapshot = None
 
+        # macOS App Nap prevention activity token
+        self._macos_activity_token = None
+
+    def _begin_macos_activity(self):
+        """Disable macOS App Nap while tracking is active so poll ticks are not throttled."""
+        if sys.platform != "darwin" or self._macos_activity_token is not None:
+            return
+        try:
+            # pyrefly: ignore [missing-import]
+            from Foundation import NSProcessInfo
+
+            # NSActivityUserInitiatedAllowingIdleSystemSleep = 0x00FFFFFF
+            self._macos_activity_token = (
+                NSProcessInfo.processInfo().beginActivityWithOptions_reason_(
+                    0x00FFFFFF, "Active time tracking"
+                )
+            )
+        except Exception as e:
+            logger.debug(f"Failed to begin macOS App Nap activity assertion: {e}")
+
+    def _end_macos_activity(self):
+        """Release macOS App Nap activity assertion on pause/stop."""
+        if sys.platform != "darwin" or self._macos_activity_token is None:
+            return
+        token = self._macos_activity_token
+        self._macos_activity_token = None
+        try:
+            # pyrefly: ignore [missing-import]
+            from Foundation import NSProcessInfo
+
+            NSProcessInfo.processInfo().endActivity_(token)
+        except Exception as e:
+            logger.debug(f"Failed to end macOS App Nap activity assertion: {e}")
+
+    def _check_distraction_app(self, app: str, exe_path: str) -> bool:
+        """Return True if the foreground app/exe matches any configured distraction entry."""
+        if not self.enable_distraction_auto_pause or not self.distraction_apps:
+            return False
+        cleaned_exe = exe_path.strip().rstrip("/\\") if exe_path else ""
+        raw_exe = os.path.basename(cleaned_exe).lower() if cleaned_exe else ""
+        norm_exe = _normalize_app_identifier(exe_path)
+        bundle_norm = _extract_bundle_identifier(exe_path)
+        app_lower = app.strip().lower() if app else ""
+
+        for dist in self.distraction_apps:
+            dist_lower = dist.strip().lower()
+            if not dist_lower:
+                continue
+            dist_norm = (
+                dist_lower[:-4].strip()
+                if dist_lower.endswith((".exe", ".app"))
+                else dist_lower
+            )
+            if (
+                (raw_exe and dist_lower == raw_exe)
+                or (norm_exe and dist_norm == norm_exe)
+                or (bundle_norm and dist_norm == bundle_norm)
+                or (app_lower and (dist_lower in app_lower or (dist_norm and dist_norm in app_lower)))
+            ):
+                return True
+        return False
+
     def _load_settings(self):
         if os.path.exists(SETTINGS_FILE):
             try:
@@ -1038,6 +1266,7 @@ class AppTracker:
         self.integrity_warnings.clear()
         self.resume_snapshot = None  # Fresh start — no previous session
         self.resumed_filepath = None
+        self._begin_macos_activity()
         self._thread = threading.Thread(target=self._poll_loop, daemon=True)
         self._thread.start()
 
@@ -1046,6 +1275,7 @@ class AppTracker:
         if not self.running:
             return
         self.running = False
+        self._end_macos_activity()
         self.session_end = datetime.now()
         # Flush current app
         self._flush_current()
@@ -1191,6 +1421,8 @@ class AppTracker:
 
             self.resume_snapshot = None  # Crash recovery — not a user-initiated resume
             self._last_save_time = time.time()
+            if not self.paused:
+                self._begin_macos_activity()
             self._thread = threading.Thread(target=self._poll_loop, daemon=True)
             self._thread.start()
             return True
@@ -1230,7 +1462,7 @@ class AppTracker:
                 included = not a["excluded"]
                 exe_path = self.app_exe_paths.get(name, "")
 
-                if not _is_auto_excluded(exe_path) and name != "[Idle]":
+                if not _is_auto_excluded(exe_path, name) and name != "[Idle]":
                     self.app_times[name] = secs
                     self.app_included[name] = included
 
@@ -1281,6 +1513,7 @@ class AppTracker:
             self.resume_snapshot = dict(self.app_times)
             self.resumed_filepath = filepath
             self._last_save_time = time.time()
+            self._begin_macos_activity()
             self._thread = threading.Thread(target=self._poll_loop, daemon=True)
             self._thread.start()
             return True
@@ -1322,10 +1555,12 @@ class AppTracker:
                 self._current_app = None
                 self._current_start = None
                 self._pause_start = now
+                self._end_macos_activity()
             else:
                 if self._pause_start:
                     self._total_paused_time += now - self._pause_start
                     self._pause_start = None
+                self._begin_macos_activity()
             return self.paused
 
     def set_included(self, app_name, included):
@@ -1350,7 +1585,7 @@ class AppTracker:
                     key=lambda x: (self.app_included.get(x[0], True), x[1]),
                     reverse=True,
                 )
-                if not _is_auto_excluded(self.app_exe_paths.get(name, ""))
+                if not _is_auto_excluded(self.app_exe_paths.get(name, ""), name)
                 and name != "[Idle]"
             ]
 
@@ -1363,7 +1598,7 @@ class AppTracker:
                 s
                 for a, s in self.app_times.items()
                 if self.app_included.get(a, True)
-                and not _is_auto_excluded(self.app_exe_paths.get(a, ""))
+                and not _is_auto_excluded(self.app_exe_paths.get(a, ""), a)
             )
 
     def get_elapsed(self):
@@ -1497,17 +1732,7 @@ class AppTracker:
             app, exe_path = get_foreground_app_info()
 
             # Check if this app/exe is a distraction
-            is_distracting = False
-            if self.enable_distraction_auto_pause:
-                exe_name = os.path.basename(exe_path).lower() if exe_path else ""
-                app_lower = app.lower() if app else ""
-                for dist in self.distraction_apps:
-                    dist_lower = dist.strip().lower()
-                    if not dist_lower:
-                        continue
-                    if dist_lower == exe_name or dist_lower in app_lower:
-                        is_distracting = True
-                        break
+            is_distracting = self._check_distraction_app(app, exe_path)
 
             if is_distracting:
                 if not self.paused:
@@ -1535,12 +1760,15 @@ class AppTracker:
             now = time.time()
 
             should_callback = (now - last_callback_time) >= callback_interval
+            validation_app = None
+            validation_elapsed = 0.0
+            detector = None
 
             with self._lock:
                 # Completely skip auto-excluded apps — do not record, do not store.
                 # Instead, we "pretend" the last real app is still focused.
                 # This ensures time keeps accumulating on the real app and the UI stays alive.
-                if _is_auto_excluded(exe_path):
+                if _is_auto_excluded(exe_path, app):
                     app = self._current_app
 
                 if app != self._current_app:
@@ -1575,41 +1803,45 @@ class AppTracker:
                         self._current_block_active += elapsed
                         self._current_start = now
 
-                        # Security: Validate and record with tamper detection
+                        # Defer security validation outside self._lock so NTP checks never block UI/tracker
                         if (
                             self.security_detector
                             and self._current_app
                             and self.app_included.get(self._current_app, True)
                         ):
-                            validation = self.security_detector.validate_and_record(
-                                self._current_app, elapsed
-                            )
+                            detector = self.security_detector
+                            validation_app = self._current_app
+                            validation_elapsed = elapsed
 
-                            # Log integrity issues
-                            if validation["integrity_status"] == "TAMPER_DETECTED":
-                                warning = {
-                                    "type": "TIME_TAMPER_DETECTED",
-                                    "app": self._current_app,
-                                    "discrepancy": validation["discrepancy"],
-                                    "timestamp": datetime.now().isoformat(),
-                                }
-                                self.integrity_warnings.append(warning)
-                                if len(self.integrity_warnings) > 100:
-                                    self.integrity_warnings = self.integrity_warnings[
-                                        -100:
-                                    ]
-                            elif validation["integrity_status"] == "SUSPICIOUS":
-                                warning = {
-                                    "type": "SUSPICIOUS_TIME_CHANGE",
-                                    "app": self._current_app,
-                                    "discrepancy": validation["discrepancy"],
-                                    "timestamp": datetime.now().isoformat(),
-                                }
-                                self.integrity_warnings.append(warning)
-                                if len(self.integrity_warnings) > 100:
-                                    self.integrity_warnings = self.integrity_warnings[
-                                        -100:
-                                    ]
+            # Security: Validate and record with tamper detection OUTSIDE self._lock
+            if detector and validation_app:
+                validation = detector.validate_and_record(
+                    validation_app, validation_elapsed
+                )
+
+                # Log integrity issues
+                if validation["integrity_status"] == "TAMPER_DETECTED":
+                    warning = {
+                        "type": "TIME_TAMPER_DETECTED",
+                        "app": validation_app,
+                        "discrepancy": validation["discrepancy"],
+                        "timestamp": datetime.now().isoformat(),
+                    }
+                    with self._lock:
+                        self.integrity_warnings.append(warning)
+                        if len(self.integrity_warnings) > 100:
+                            self.integrity_warnings = self.integrity_warnings[-100:]
+                elif validation["integrity_status"] == "SUSPICIOUS":
+                    warning = {
+                        "type": "SUSPICIOUS_TIME_CHANGE",
+                        "app": validation_app,
+                        "discrepancy": validation["discrepancy"],
+                        "timestamp": datetime.now().isoformat(),
+                    }
+                    with self._lock:
+                        self.integrity_warnings.append(warning)
+                        if len(self.integrity_warnings) > 100:
+                            self.integrity_warnings = self.integrity_warnings[-100:]
 
             # Throttled callback to reduce UI update frequency
             if should_callback and self.on_update:

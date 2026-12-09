@@ -12,7 +12,12 @@ import glob
 import tempfile
 from datetime import datetime
 
-from config import get_app_data_dir, get_app_data_root
+from config import (
+    get_app_data_dir,
+    get_app_data_root,
+    get_resource_path,
+    configure_ssl_cert_env,
+)
 from core.backup_manager import (
     backup_settings,
     import_settings,
@@ -50,13 +55,16 @@ def _escape_query_param(val: str) -> str:
 
 
 def get_client_secrets_path() -> str:
-    """Return path to client_secret.json (in app root or appdata)."""
-    root_dir = os.path.dirname(os.path.abspath(__file__))
-    primary = os.path.join(root_dir, "client_secret.json")
-    if os.path.exists(primary):
-        return primary
-    secondary = os.path.join(get_app_data_dir(), "client_secret.json")
-    return secondary
+    """Return path to client_secret.json (bundled resource, workspace appdata root, or active profile)."""
+    candidates = [
+        get_resource_path("client_secret.json"),
+        os.path.join(get_app_data_root(), "client_secret.json"),
+        os.path.join(get_app_data_dir(), "client_secret.json"),
+    ]
+    for candidate in candidates:
+        if candidate and os.path.exists(candidate):
+            return candidate
+    return candidates[1]
 
 
 def get_token_path() -> str:
@@ -183,6 +191,7 @@ def get_google_credentials(interactive: bool = True):
     Load stored credentials or run OAuth 2.0 local loopback flow if interactive is True.
     Returns (creds, user_info_dict).
     """
+    configure_ssl_cert_env()
     from google.auth.transport.requests import Request
     from google_auth_oauthlib.flow import InstalledAppFlow
 
@@ -203,7 +212,19 @@ def get_google_credentials(interactive: bool = True):
             raise FileNotFoundError(f"client_secret.json not found at {secrets_path}")
 
         flow = InstalledAppFlow.from_client_secrets_file(secrets_path, SCOPES)
-        creds = flow.run_local_server(port=0, prompt="select_account")
+        try:
+            creds = flow.run_local_server(
+                host="127.0.0.1",
+                port=0,
+                prompt="select_account",
+                timeout_seconds=180,
+            )
+        except TypeError:
+            creds = flow.run_local_server(
+                host="127.0.0.1",
+                port=0,
+                prompt="select_account",
+            )
         user_info = fetch_user_profile(creds)
         _save_credentials_to_file(creds, user_info)
 
@@ -219,8 +240,9 @@ def get_google_credentials(interactive: bool = True):
 def fetch_user_profile(creds) -> dict:
     """Fetch user's email, display name, and picture using userinfo API."""
     try:
+        configure_ssl_cert_env()
         from googleapiclient.discovery import build
-        service = build("oauth2", "v2", credentials=creds)
+        service = build("oauth2", "v2", credentials=creds, cache_discovery=False)
         user_info = service.userinfo().get().execute()
         return {
             "email": user_info.get("email", ""),
@@ -234,12 +256,13 @@ def fetch_user_profile(creds) -> dict:
 
 def get_drive_service(creds=None):
     """Return a Google Drive API client service instance."""
+    configure_ssl_cert_env()
     from googleapiclient.discovery import build
     if not creds:
         creds, _ = get_google_credentials(interactive=False)
     if not creds or not creds.valid:
         raise ValueError("Not authenticated with Google Drive.")
-    return build("drive", "v3", credentials=creds)
+    return build("drive", "v3", credentials=creds, cache_discovery=False)
 
 
 def get_or_create_app_folder(service) -> str:
@@ -805,6 +828,7 @@ def restore_from_cloud(
 
 def sign_out() -> bool:
     """Revoke token with Google and remove local token files to log user out."""
+    configure_ssl_cert_env()
     creds = _load_credentials_from_file()
     if creds:
         try:

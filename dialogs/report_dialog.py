@@ -28,6 +28,7 @@ from theme import (
     apply_dialog_theme,
     get_theme_colors,
     get_tag_color,
+    QSS_FONT_FAMILY,
 )
 from widgets.custom_widgets import SegmentedAllocationBar
 from widgets.ui_utils import center_window
@@ -82,7 +83,7 @@ class ReportDialog(QDialog):
             "📊 Live Report (Preview)" if is_live else "📊 Session Report", hdr
         )
         title_lbl.setStyleSheet(
-            f"font-family: 'Segoe UI'; font-size: 15px; font-weight: bold; color: {colors['text_primary']}; border: none;"
+            f"font-family: {QSS_FONT_FAMILY}; font-size: 15px; font-weight: bold; color: {colors['text_primary']}; border: none;"
         )
         hdr_layout.addWidget(title_lbl)
         hdr_layout.addStretch()
@@ -125,7 +126,7 @@ class ReportDialog(QDialog):
                 name_bar,
             )
             live_lbl.setStyleSheet(
-                "color: #CA5010; font-family: 'Segoe UI'; font-size: 11px;"
+                f"color: #CA5010; font-family: {QSS_FONT_FAMILY}; font-size: 11px;"
             )
             nb_layout.addWidget(live_lbl)
         layout.addWidget(name_bar)
@@ -151,7 +152,7 @@ class ReportDialog(QDialog):
             card1,
         )
         date_lbl.setStyleSheet(
-            f"font-family: 'Segoe UI'; font-size: 12px; color: {colors['text_secondary']};"
+            f"font-family: {QSS_FONT_FAMILY}; font-size: 12px; color: {colors['text_secondary']};"
         )
         c1_layout.addWidget(date_lbl)
 
@@ -159,7 +160,7 @@ class ReportDialog(QDialog):
             f"Total session:  {self.report['total_formatted']}", card1
         )
         total_lbl.setStyleSheet(
-            f"font-family: 'Segoe UI'; font-size: 13px; color: {colors['text_primary']};"
+            f"font-family: {QSS_FONT_FAMILY}; font-size: 13px; color: {colors['text_primary']};"
         )
         c1_layout.addWidget(total_lbl)
 
@@ -167,7 +168,7 @@ class ReportDialog(QDialog):
             f"Counted work:  {self.report['counted_formatted']}", card1
         )
         counted_lbl.setStyleSheet(
-            f"font-family: 'Segoe UI'; font-size: 14px; font-weight: bold; color: {colors['accent_lbl_color']};"
+            f"font-family: {QSS_FONT_FAMILY}; font-size: 14px; font-weight: bold; color: {colors['accent_lbl_color']};"
         )
         c1_layout.addWidget(counted_lbl)
 
@@ -181,13 +182,13 @@ class ReportDialog(QDialog):
 
             lbl_title = QLabel("💰 Total Earned: ", earned_f)
             lbl_title.setStyleSheet(
-                f"font-family: 'Segoe UI'; font-size: 12px; color: {colors['text_secondary']};"
+                f"font-family: {QSS_FONT_FAMILY}; font-size: 12px; color: {colors['text_secondary']};"
             )
             ef_layout.addWidget(lbl_title)
 
             lbl_val = QLabel(self.report["total_earned_display"], earned_f)
             lbl_val.setStyleSheet(
-                f"font-family: 'Segoe UI'; font-size: 18px; font-weight: bold; color: {colors['earned_fg']};"
+                f"font-family: {QSS_FONT_FAMILY}; font-size: 18px; font-weight: bold; color: {colors['earned_fg']};"
             )
             ef_layout.addWidget(lbl_val)
 
@@ -196,7 +197,7 @@ class ReportDialog(QDialog):
                 earned_f,
             )
             lbl_rate.setStyleSheet(
-                f"font-family: 'Segoe UI'; font-size: 11px; color: {colors['text_secondary']};"
+                f"font-family: {QSS_FONT_FAMILY}; font-size: 11px; color: {colors['text_secondary']};"
             )
             ef_layout.addWidget(lbl_rate)
 
@@ -210,7 +211,7 @@ class ReportDialog(QDialog):
         if project_breakdown:
             title_p = QLabel("Project & Category Allocation", scroll_widget)
             title_p.setStyleSheet(
-                f"font-family: 'Segoe UI'; font-size: 13px; font-weight: bold; color: {colors['text_secondary']};"
+                f"font-family: {QSS_FONT_FAMILY}; font-size: 13px; font-weight: bold; color: {colors['text_secondary']};"
             )
             scroll_layout.addWidget(title_p)
 
@@ -235,13 +236,13 @@ class ReportDialog(QDialog):
 
                 lbl = QLabel(pb["project"], row_f)
                 lbl.setStyleSheet(
-                    f"font-family: 'Segoe UI'; font-size: 12px; font-weight: bold; color: {colors['text_primary']};"
+                    f"font-family: {QSS_FONT_FAMILY}; font-size: 12px; font-weight: bold; color: {colors['text_primary']};"
                 )
                 row_layout.addWidget(lbl)
 
                 pct_lbl = QLabel(f"{pb['percent']:.1f}%", row_f)
                 pct_lbl.setStyleSheet(
-                    f"font-family: 'Segoe UI'; font-size: 12px; color: {colors['text_secondary']};"
+                    f"font-family: {QSS_FONT_FAMILY}; font-size: 12px; color: {colors['text_secondary']};"
                 )
                 row_layout.addWidget(pct_lbl)
 
@@ -250,13 +251,13 @@ class ReportDialog(QDialog):
                 if pb.get("earned_display"):
                     earned_lbl = QLabel(f"({pb['earned_display']})", row_f)
                     earned_lbl.setStyleSheet(
-                        f"font-family: 'Segoe UI'; font-size: 12px; font-weight: bold; color: {colors['earned_fg']};"
+                        f"font-family: {QSS_FONT_FAMILY}; font-size: 12px; font-weight: bold; color: {colors['earned_fg']};"
                     )
                     row_layout.addWidget(earned_lbl)
 
                 time_lbl = QLabel(pb["formatted"], row_f)
                 time_lbl.setStyleSheet(
-                    f"font-family: 'Segoe UI'; font-size: 12px; color: {colors['text_primary']};"
+                    f"font-family: {QSS_FONT_FAMILY}; font-size: 12px; color: {colors['text_primary']};"
                 )
                 row_layout.addWidget(time_lbl)
 
@@ -269,7 +270,7 @@ class ReportDialog(QDialog):
         if apps_data:
             title_b = QLabel("App Breakdown", scroll_widget)
             title_b.setStyleSheet(
-                f"font-family: 'Segoe UI'; font-size: 13px; font-weight: bold; color: {colors['text_secondary']};"
+                f"font-family: {QSS_FONT_FAMILY}; font-size: 13px; font-weight: bold; color: {colors['text_secondary']};"
             )
             scroll_layout.addWidget(title_b)
 
@@ -338,7 +339,7 @@ class ReportDialog(QDialog):
         if timeline_data:
             title_t = QLabel("Timeline", scroll_widget)
             title_t.setStyleSheet(
-                f"font-family: 'Segoe UI'; font-size: 13px; font-weight: bold; color: {colors['text_secondary']};"
+                f"font-family: {QSS_FONT_FAMILY}; font-size: 13px; font-weight: bold; color: {colors['text_secondary']};"
             )
             scroll_layout.addWidget(title_t)
 

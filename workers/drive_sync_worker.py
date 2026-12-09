@@ -7,6 +7,7 @@ and revision inspection in background threads to keep the main application UI fl
 import logging
 from PyQt6.QtCore import QThread, pyqtSignal
 
+import config
 import drive_sync
 
 logger = logging.getLogger("TrueHour.DriveSyncWorker")
@@ -30,11 +31,19 @@ class DriveAuthWorker(QThread):
 
     def run(self):
         try:
+            config.configure_ssl_cert_env()
             creds, user_info = drive_sync.get_google_credentials(interactive=True)
             if creds and creds.valid:
                 self.finished.emit(True, user_info, "")
             else:
                 self.finished.emit(False, {}, "Authentication failed or cancelled.")
+        except TimeoutError:
+            logger.warning("DriveAuthWorker timed out waiting for browser authentication.")
+            self.finished.emit(
+                False,
+                {},
+                "Sign-in timed out. Please try again and complete login in your browser.",
+            )
         except Exception as e:
             logger.error("DriveAuthWorker error: %s", e, exc_info=True)
             self.finished.emit(False, {}, str(e))

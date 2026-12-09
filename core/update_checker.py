@@ -24,6 +24,7 @@ from dataclasses import dataclass, field
 from typing import Optional, Tuple
 
 from PyQt6.QtCore import QObject, pyqtSignal
+from config import get_ssl_context
 
 logger = logging.getLogger(__name__)
 
@@ -164,10 +165,11 @@ def _fetch_latest_releases() -> list[ReleaseInfo]:
     )
 
     try:
-        with urllib.request.urlopen(req, timeout=10) as resp:
+        ssl_ctx = get_ssl_context()
+        with urllib.request.urlopen(req, timeout=10, context=ssl_ctx) as resp:
             data = json.loads(resp.read().decode("utf-8"))
     except Exception as e:
-        logger.debug(f"[UpdateChecker] Failed to fetch releases: {e}")
+        logger.warning(f"[UpdateChecker] Failed to fetch releases: {e}")
         return []
 
     if not isinstance(data, list):

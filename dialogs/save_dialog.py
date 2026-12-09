@@ -19,7 +19,7 @@ from PyQt6.QtWidgets import (
 
 from assets import SHIELD_SVG
 from report import save_to_history
-from theme import get_svg_icon, apply_dialog_theme, get_theme_colors
+from theme import get_svg_icon, apply_dialog_theme, get_theme_colors, QSS_FONT_FAMILY
 from widgets.ui_utils import center_window
 
 logger = logging.getLogger(__name__)
@@ -47,7 +47,7 @@ class SaveSessionDialog(QDialog):
         report_title = QLabel("Session Summary Report", self)
         report_title.setAlignment(Qt.AlignmentFlag.AlignCenter)
         report_title.setStyleSheet(
-            f"font-family: 'Segoe UI'; font-size: 18px; font-weight: 700; color: {colors['text_primary']};"
+            f"font-family: {QSS_FONT_FAMILY}; font-size: 18px; font-weight: 700; color: {colors['text_primary']};"
         )
         layout.addWidget(report_title)
 
@@ -56,7 +56,7 @@ class SaveSessionDialog(QDialog):
         )
         meta_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
         meta_lbl.setStyleSheet(
-            f"font-family: 'Segoe UI'; font-size: 11px; color: {colors['text_secondary']}; margin-top: -6px;"
+            f"font-family: {QSS_FONT_FAMILY}; font-size: 11px; color: {colors['text_secondary']}; margin-top: -6px;"
         )
         layout.addWidget(meta_lbl)
 
@@ -64,7 +64,7 @@ class SaveSessionDialog(QDialog):
         name_input_layout.setSpacing(4)
         name_lbl = QLabel("Session Name", self)
         name_lbl.setStyleSheet(
-            f"font-family: 'Segoe UI'; font-size: 11px; font-weight: bold; color: {colors['text_secondary']};"
+            f"font-family: {QSS_FONT_FAMILY}; font-size: 11px; font-weight: bold; color: {colors['text_secondary']};"
         )
         name_input_layout.addWidget(name_lbl)
 
@@ -79,7 +79,7 @@ class SaveSessionDialog(QDialog):
                 padding: 8px 12px;
                 background-color: {colors['bg_widget']};
                 color: {colors['text_primary']};
-                font-family: 'Segoe UI';
+                font-family: {QSS_FONT_FAMILY};
                 font-size: 13px;
             }}
             QLineEdit:focus {{
@@ -103,14 +103,14 @@ class SaveSessionDialog(QDialog):
         time_val = QLabel(self.report.get("counted_formatted", "0s"), card_time)
         time_val.setAlignment(Qt.AlignmentFlag.AlignCenter)
         time_val.setStyleSheet(
-            f"font-family: 'Segoe UI'; font-size: 16px; font-weight: 700; color: {colors['text_primary']};"
+            f"font-family: {QSS_FONT_FAMILY}; font-size: 16px; font-weight: 700; color: {colors['text_primary']};"
         )
         ct_layout.addWidget(time_val)
 
         time_lbl = QLabel("Tracked Focus Time", card_time)
         time_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
         time_lbl.setStyleSheet(
-            f"font-family: 'Segoe UI'; font-size: 10px; color: {colors['text_secondary']}; font-weight: 500;"
+            f"font-family: {QSS_FONT_FAMILY}; font-size: 10px; color: {colors['text_secondary']}; font-weight: 500;"
         )
         ct_layout.addWidget(time_lbl)
         stats_layout.addWidget(card_time)
@@ -128,14 +128,14 @@ class SaveSessionDialog(QDialog):
         )
         earned_val.setAlignment(Qt.AlignmentFlag.AlignCenter)
         earned_val.setStyleSheet(
-            f"font-family: 'Segoe UI'; font-size: 16px; font-weight: 700; color: {colors['earned_fg']};"
+            f"font-family: {QSS_FONT_FAMILY}; font-size: 16px; font-weight: 700; color: {colors['earned_fg']};"
         )
         ce_layout.addWidget(earned_val)
 
         earned_lbl = QLabel("Total Earned", card_earned)
         earned_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
         earned_lbl.setStyleSheet(
-            f"font-family: 'Segoe UI'; font-size: 10px; color: {colors['text_secondary']}; font-weight: 500;"
+            f"font-family: {QSS_FONT_FAMILY}; font-size: 10px; color: {colors['text_secondary']}; font-weight: 500;"
         )
         ce_layout.addWidget(earned_lbl)
         stats_layout.addWidget(card_earned)
@@ -168,7 +168,7 @@ class SaveSessionDialog(QDialog):
         icon_lbl = QLabel(badge_frame)
         icon_lbl.setFixedSize(14, 14)
         shield_icon = get_svg_icon(SHIELD_SVG, QSize(14, 14), color_hex=icon_color)
-        icon_lbl.setPixmap(shield_icon.pixmap(14, 14))
+        icon_lbl.setPixmap(shield_icon.pixmap(QSize(14, 14), 2.0))
         icon_lbl.setStyleSheet("border: none; background: transparent;")
         badge_layout.addWidget(icon_lbl)
 
@@ -176,7 +176,7 @@ class SaveSessionDialog(QDialog):
         text_lbl.setStyleSheet(f"""
             QLabel {{
                 color: {icon_color};
-                font-family: 'Segoe UI';
+                font-family: {QSS_FONT_FAMILY};
                 font-size: 11.5px;
                 font-weight: 600;
                 border: none;
@@ -195,7 +195,7 @@ class SaveSessionDialog(QDialog):
                 color: #ffffff;
                 border: none;
                 border-radius: 6px;
-                font-family: 'Segoe UI';
+                font-family: {QSS_FONT_FAMILY};
                 font-size: 13px;
                 font-weight: bold;
             }}

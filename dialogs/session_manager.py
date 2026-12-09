@@ -23,13 +23,15 @@ from PyQt6.QtWidgets import (
 )
 from PyQt6.QtCore import Qt, pyqtSignal, QSize
 
+import config
 from config import get_app_data_dir, open_file, send_to_trash
 
 logger = logging.getLogger(__name__)
 from report import load_session_json, merge_sessions_for_invoice, generate_invoice_html, merge_session_files
-from theme import get_svg_icon
+from theme import get_svg_icon, QSS_FONT_FAMILY
 from assets import RENAME_SVG, TRASH_SVG, RESTORE_SVG, REFRESH_SVG
 from widgets.custom_widgets import InvoicePrivacyOptionsDialog
+from widgets.ui_utils import center_window
 from http.server import BaseHTTPRequestHandler, HTTPServer
 import threading
 
@@ -197,11 +199,7 @@ class SessionManagerDialog(QDialog):
         self.invoice_saved_signal.connect(self._on_invoice_saved_from_browser)
 
     def _center_window(self, width, height):
-        self.resize(width, height)
-        screen = QApplication.primaryScreen().geometry()
-        x = (screen.width() - width) // 2
-        y = (screen.height() - height) // 2
-        self.move(x, y)
+        center_window(self, width, height)
 
     def _on_invoice_saved_from_browser(self):
         self.selected_sessions.clear()
@@ -260,7 +258,7 @@ class SessionManagerDialog(QDialog):
                 border: 1px solid {border_color};
                 border-radius: 4px;
                 padding: 4px 10px;
-                font-family: 'Segoe UI';
+                font-family: {QSS_FONT_FAMILY};
                 font-size: 12px;
                 font-weight: bold;
                 color: {text_sec};
@@ -280,7 +278,7 @@ class SessionManagerDialog(QDialog):
                 border: 1px solid {border_color};
                 border-radius: 4px;
                 padding: 4px 12px;
-                font-family: 'Segoe UI';
+                font-family: {QSS_FONT_FAMILY};
                 font-size: 12px;
                 font-weight: bold;
                 color: {text_sec};
@@ -453,7 +451,7 @@ class SessionManagerDialog(QDialog):
             lbl = QLabel(label_txt)
             lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
             lbl.setStyleSheet(
-                "font-family: 'Segoe UI'; font-size: 13px; color: #ABABAB; margin: 40px;"
+                f"font-family: {QSS_FONT_FAMILY}; font-size: 13px; color: #ABABAB; margin: 40px;"
             )
             layout_container.insertWidget(0, lbl)
             layout_container.addStretch()
@@ -541,13 +539,13 @@ class SessionManagerDialog(QDialog):
 
             name_lbl = QLabel(session_name or "Unnamed", row_frame)
             name_lbl.setStyleSheet(
-                f"font-family: 'Segoe UI'; font-size: 13px; font-weight: bold; color: {text_primary};"
+                f"font-family: {QSS_FONT_FAMILY}; font-size: 13px; font-weight: bold; color: {text_primary};"
             )
             text_layout.addWidget(name_lbl)
 
             date_lbl = QLabel(date_str, row_frame)
             date_lbl.setStyleSheet(
-                f"font-family: 'Segoe UI'; font-size: 11px; color: {text_sec};"
+                f"font-family: {QSS_FONT_FAMILY}; font-size: 11px; color: {text_sec};"
             )
             text_layout.addWidget(date_lbl)
 
@@ -562,7 +560,7 @@ class SessionManagerDialog(QDialog):
             tag_txt = "Latest" if i == 0 else rel_time
             tag_lbl = QLabel(tag_txt, row_frame)
             tag_lbl.setStyleSheet(
-                f"background-color: {tag_bg}; color: {tag_fg}; font-size: 9px; font-weight: bold; border-radius: 3px; padding: 2px 6px; font-family: 'Segoe UI'; border: none;"
+                f"background-color: {tag_bg}; color: {tag_fg}; font-size: 9px; font-weight: bold; border-radius: 3px; padding: 2px 6px; font-family: {QSS_FONT_FAMILY}; border: none;"
             )
             tag_lbl.setSizePolicy(
                 QSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
@@ -978,7 +976,7 @@ class SessionManagerDialog(QDialog):
             lbl = QLabel("No recorded invoices found.")
             lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
             lbl.setStyleSheet(
-                "font-family: 'Segoe UI'; font-size: 13px; color: #ABABAB; margin: 40px;"
+                f"font-family: {QSS_FONT_FAMILY}; font-size: 13px; color: #ABABAB; margin: 40px;"
             )
             self.invoices_layout.insertWidget(0, lbl)
             self.invoices_layout.addStretch()
@@ -1019,7 +1017,7 @@ class SessionManagerDialog(QDialog):
 
             title_lbl = QLabel(f"{inv_no} — {client}", row_frame)
             title_lbl.setStyleSheet(
-                f"font-family: 'Segoe UI'; font-size: 13px; font-weight: bold; color: {text_primary};"
+                f"font-family: {QSS_FONT_FAMILY}; font-size: 13px; font-weight: bold; color: {text_primary};"
             )
             title_lbl.setWordWrap(True)
             text_layout.addWidget(title_lbl)
@@ -1028,7 +1026,7 @@ class SessionManagerDialog(QDialog):
                 f"Created: {date_str} | Amount: {curr}{amount:,.2f}", row_frame
             )
             detail_lbl.setStyleSheet(
-                f"font-family: 'Segoe UI'; font-size: 11px; color: {text_sec};"
+                f"font-family: {QSS_FONT_FAMILY}; font-size: 11px; color: {text_sec};"
             )
             detail_lbl.setWordWrap(True)
             text_layout.addWidget(detail_lbl)
@@ -1324,7 +1322,7 @@ class SessionManagerDialog(QDialog):
                 port = self.preview_server.port
 
                 try:
-                    open_file(f"http://127.0.0.1:{port}/")
+                    config.open_in_browser(f"http://127.0.0.1:{port}/")
                 except Exception as open_err:
                     logger.warning(
                         f"Failed to auto-open invoice draft in browser: {open_err}"
@@ -1347,7 +1345,7 @@ class SessionManagerDialog(QDialog):
                     temp_path = f.name
 
                 try:
-                    open_file(temp_path)
+                    config.open_in_browser(temp_path)
                 except Exception as open_err:
                     logger.warning(
                         f"Failed to auto-open invoice in browser: {open_err}"
@@ -1529,7 +1527,7 @@ class SessionManagerDialog(QDialog):
             port = self.preview_server.port
 
             try:
-                open_file(f"http://127.0.0.1:{port}/")
+                config.open_in_browser(f"http://127.0.0.1:{port}/")
             except Exception as open_err:
                 logger.warning(f"Failed to auto-open invoice in browser: {open_err}")
                 QMessageBox.warning(

@@ -10,10 +10,15 @@ from unittest.mock import MagicMock, patch
 import drive_sync
 
 
-def test_get_client_secrets_path():
-    path = drive_sync.get_client_secrets_path()
-    assert os.path.exists(path)
-    assert path.endswith("client_secret.json")
+def test_get_client_secrets_path(tmp_path):
+    secret_file = tmp_path / "client_secret.json"
+    secret_file.write_text('{"installed": {}}', encoding="utf-8")
+
+    with patch("drive_sync.get_app_data_dir", return_value=str(tmp_path)), \
+         patch("drive_sync.get_app_data_root", return_value=str(tmp_path)):
+        path = drive_sync.get_client_secrets_path()
+        assert os.path.exists(path)
+        assert path.endswith("client_secret.json")
 
 
 def test_is_authenticated_false_when_missing(tmp_path):
@@ -169,9 +174,9 @@ def test_restore_from_cloud_missing_backup_raises():
 
 def test_drive_restore_worker_failure_emission():
     from workers.drive_sync_worker import DriveRestoreWorker
-    from PyQt6.QtCore import QCoreApplication
+    from PyQt6.QtWidgets import QApplication
 
-    app = QCoreApplication.instance() or QCoreApplication([])
+    app = QApplication.instance() or QApplication([])
 
     worker = DriveRestoreWorker(profile_name="Default")
     emitted = []
@@ -207,9 +212,9 @@ def test_zip_slip_validation(tmp_path):
 
 def test_drive_sync_worker_success_emission():
     from workers.drive_sync_worker import DriveSyncWorker
-    from PyQt6.QtCore import QCoreApplication
+    from PyQt6.QtWidgets import QApplication
 
-    app = QCoreApplication.instance() or QCoreApplication([])
+    app = QApplication.instance() or QApplication([])
 
     worker = DriveSyncWorker(profile_name="Default")
     emitted = []

@@ -1,4 +1,5 @@
 import os
+import sys
 import shutil
 import logging
 import json
@@ -29,7 +30,8 @@ from PyQt6.QtWidgets import (
 from PyQt6.QtCore import Qt, pyqtSignal, QTimer, QSize
 
 from widgets.custom_widgets import EmailChipWidget, QRThumbnailWidget
-from theme import get_svg_icon
+from widgets.ui_utils import center_window
+from theme import get_svg_icon, QSS_FONT_FAMILY
 from config import get_app_data_dir, open_file, get_app_data_root
 from tracker import AUTO_EXCLUDE_FILE, create_auto_excluded_if_missing
 from appinfo import OVERRIDES_FILE
@@ -50,6 +52,34 @@ from core.backup_manager import (
 )
 
 logger = logging.getLogger(__name__)
+
+
+def _default_save_dir() -> str:
+    """Return a writable default directory (~/Documents or ~) for native file dialogs."""
+    docs = os.path.expanduser("~/Documents")
+    if os.path.isdir(docs):
+        return docs
+    return os.path.expanduser("~")
+
+
+def _discover_macos_apps() -> list[str]:
+    """Scan standard macOS Applications directories for installed .app bundles."""
+    apps = set()
+    search_dirs = [
+        "/Applications",
+        "/System/Applications",
+        os.path.expanduser("~/Applications"),
+    ]
+    for base in search_dirs:
+        if not os.path.isdir(base):
+            continue
+        try:
+            for entry in os.listdir(base):
+                if entry.endswith(".app"):
+                    apps.add(entry[:-4])
+        except Exception:
+            continue
+    return sorted(apps, key=lambda s: s.lower())
 
 
 class NoWheelComboBox(QComboBox):
@@ -134,7 +164,7 @@ class DistractionAppsDialog(QDialog):
 
         title = QLabel("Manage Distracting Apps", self)
         title.setStyleSheet(
-            "font-family: 'Segoe UI'; font-size: 14px; font-weight: bold;"
+            f"font-family: {QSS_FONT_FAMILY}; font-size: 14px; font-weight: bold;"
         )
         layout.addWidget(title)
 
@@ -176,6 +206,12 @@ class DistractionAppsDialog(QDialog):
         add_custom_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         add_custom_btn.clicked.connect(self._add_custom_app)
         actions.addWidget(add_custom_btn)
+        if sys.platform == "darwin":
+            browse_app_btn = QPushButton("Browse Installed Apps...", self)
+            browse_app_btn.setObjectName("NormalButton")
+            browse_app_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+            browse_app_btn.clicked.connect(self._browse_macos_app)
+            actions.addWidget(browse_app_btn)
         actions.addStretch()
         layout.addLayout(actions)
 
@@ -198,7 +234,7 @@ class DistractionAppsDialog(QDialog):
 
     def _create_app_row(self, app):
         cb = QCheckBox(app, self.scroll_content)
-        cb.setStyleSheet("font-family: 'Segoe UI'; font-size: 12px;")
+        cb.setStyleSheet(f"font-family: {QSS_FONT_FAMILY}; font-size: 12px;")
         is_checked = any(d.lower() == app.lower() for d in self.distraction_apps)
         cb.setChecked(is_checked)
         self.scroll_layout.addWidget(cb)
@@ -209,26 +245,60 @@ class DistractionAppsDialog(QDialog):
         for app, cb in self.checkboxes.items():
             cb.setVisible(not text or text in app.lower())
 
+    def _add_or_check_app(self, app: str):
+        app = app.strip().rstrip("/\\")
+        if app.lower().endswith(".app"):
+            app = os.path.basename(app)[:-4]
+        if not app:
+            return
+        match_key = None
+        for existing in self.checkboxes:
+            if existing.lower() == app.lower():
+                match_key = existing
+                break
+
+        if match_key:
+            self.checkboxes[match_key].setChecked(True)
+            self.checkboxes[match_key].setVisible(True)
+        else:
+            self._create_app_row(app)
+            self.checkboxes[app].setChecked(True)
+
+    def _browse_macos_app(self):
+        installed = _discover_macos_apps()
+        if installed:
+            item, ok = QInputDialog.getItem(
+                self,
+                "Select Installed macOS App",
+                "Choose an application from /Applications:",
+                installed,
+                0,
+                False,
+            )
+            if ok and item:
+                self._add_or_check_app(item)
+                return
+        app_path = QFileDialog.getExistingDirectory(
+            self,
+            "Select Application (.app)",
+            "/Applications",
+        )
+        if app_path:
+            self._add_or_check_app(os.path.basename(app_path))
+
     def _add_custom_app(self):
+        prompt = (
+            "Enter application name (e.g. Steam, Discord, Safari):"
+            if sys.platform == "darwin"
+            else "Enter application name or executable (e.g. steam.exe, game.exe):"
+        )
         text, ok = QInputDialog.getText(
             self,
             "Add Custom App",
-            "Enter application name or executable (e.g. steam.exe, game.exe):",
+            prompt,
         )
         if ok and text.strip():
-            app = text.strip()
-            match_key = None
-            for existing in self.checkboxes:
-                if existing.lower() == app.lower():
-                    match_key = existing
-                    break
-
-            if match_key:
-                self.checkboxes[match_key].setChecked(True)
-                self.checkboxes[match_key].setVisible(True)
-            else:
-                self._create_app_row(app)
-                self.checkboxes[app].setChecked(True)
+            self._add_or_check_app(text.strip())
 
     def _save_changes(self):
         self.distraction_apps = [
@@ -270,7 +340,7 @@ class BackupTypeDialog(QDialog):
 
         title = QLabel("Backup TrueHour Data", self)
         title.setStyleSheet(
-            "font-family: 'Segoe UI'; font-size: 14px; font-weight: bold;"
+            f"font-family: {QSS_FONT_FAMILY}; font-size: 14px; font-weight: bold;"
         )
         layout.addWidget(title)
 
@@ -280,22 +350,22 @@ class BackupTypeDialog(QDialog):
 
         self.rb_workspace = QRadioButton("Entire Workspace (All Profiles & Sessions)", scope_box)
         self.rb_workspace.setChecked(True)
-        self.rb_workspace.setStyleSheet("font-family: 'Segoe UI'; font-size: 12px; font-weight: bold;")
+        self.rb_workspace.setStyleSheet(f"font-family: {QSS_FONT_FAMILY}; font-size: 12px; font-weight: bold;")
         scope_layout.addWidget(self.rb_workspace)
 
         self.rb_profile = QRadioButton(f"Current Profile Only ('{self.active_profile}')", scope_box)
-        self.rb_profile.setStyleSheet("font-family: 'Segoe UI'; font-size: 12px;")
+        self.rb_profile.setStyleSheet(f"font-family: {QSS_FONT_FAMILY}; font-size: 12px;")
         scope_layout.addWidget(self.rb_profile)
 
         layout.addWidget(scope_box)
 
         desc = QLabel(
             "Standard backup excludes sensitive banking credentials. "
-            "Encrypted backup protects banking info with a portable password for transfer to other PCs.",
+            "Encrypted backup protects banking info with a portable password for transfer to other devices.",
             self,
         )
         desc.setWordWrap(True)
-        desc.setStyleSheet("font-family: 'Segoe UI'; font-size: 11px; color: #64748B;")
+        desc.setStyleSheet(f"font-family: {QSS_FONT_FAMILY}; font-size: 11px; color: #64748B;")
         layout.addWidget(desc)
 
         buttons_layout = QHBoxLayout()
@@ -306,7 +376,7 @@ class BackupTypeDialog(QDialog):
         self.btn_standard.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_standard.setMinimumHeight(34)
         self.btn_standard.setStyleSheet(
-            "font-family: 'Segoe UI'; font-size: 12px; font-weight: bold;"
+            f"font-family: {QSS_FONT_FAMILY}; font-size: 12px; font-weight: bold;"
         )
         self.btn_standard.clicked.connect(self._on_standard)
         buttons_layout.addWidget(self.btn_standard, 1)
@@ -316,7 +386,7 @@ class BackupTypeDialog(QDialog):
         self.btn_encrypted.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_encrypted.setMinimumHeight(34)
         self.btn_encrypted.setStyleSheet(
-            "font-family: 'Segoe UI'; font-size: 12px; font-weight: bold;"
+            f"font-family: {QSS_FONT_FAMILY}; font-size: 12px; font-weight: bold;"
         )
         self.btn_encrypted.setIcon(
             get_svg_icon(LOCK_SVG, QSize(14, 14), color_hex="#FFFFFF")
@@ -333,18 +403,14 @@ class BackupTypeDialog(QDialog):
         self.btn_cancel.setObjectName("NormalButton")
         self.btn_cancel.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_cancel.setStyleSheet(
-            "font-family: 'Segoe UI'; font-size: 11px; padding: 4px 12px;"
+            f"font-family: {QSS_FONT_FAMILY}; font-size: 11px; padding: 4px 12px;"
         )
         self.btn_cancel.clicked.connect(self.reject)
         cancel_layout.addWidget(self.btn_cancel)
         layout.addLayout(cancel_layout)
 
     def _center_window(self, width, height):
-        self.resize(width, height)
-        screen = QApplication.primaryScreen().geometry()
-        x = (screen.width() - width) // 2
-        y = (screen.height() - height) // 2
-        self.move(x, y)
+        center_window(self, width, height)
 
     def _on_standard(self):
         self.selected_scope = "workspace" if self.rb_workspace.isChecked() else "profile"
@@ -389,7 +455,7 @@ class CloudRevisionsDialog(QDialog):
         layout.setSpacing(10)
 
         header = QLabel("Google Drive Revision History", self)
-        header.setStyleSheet("font-family: 'Segoe UI'; font-size: 15px; font-weight: bold;")
+        header.setStyleSheet(f"font-family: {QSS_FONT_FAMILY}; font-size: 15px; font-weight: bold;")
         layout.addWidget(header)
 
         desc = QLabel(
@@ -398,7 +464,7 @@ class CloudRevisionsDialog(QDialog):
             self,
         )
         desc.setWordWrap(True)
-        desc.setStyleSheet("font-family: 'Segoe UI'; font-size: 11px; color: #64748B;")
+        desc.setStyleSheet(f"font-family: {QSS_FONT_FAMILY}; font-size: 11px; color: #64748B;")
         layout.addWidget(desc)
 
         self.table = QTableWidget(self)
@@ -413,7 +479,7 @@ class CloudRevisionsDialog(QDialog):
         layout.addWidget(self.table)
 
         self.status_lbl = QLabel("Loading revision history...", self)
-        self.status_lbl.setStyleSheet("font-family: 'Segoe UI'; font-size: 11px; color: #64748B;")
+        self.status_lbl.setStyleSheet(f"font-family: {QSS_FONT_FAMILY}; font-size: 11px; color: #64748B;")
         layout.addWidget(self.status_lbl)
 
         btn_row = QHBoxLayout()
@@ -593,11 +659,7 @@ class SettingsDialog(QDialog):
         self._build_ui()
 
     def _center_window(self, width, height):
-        self.resize(width, height)
-        screen = QApplication.primaryScreen().geometry()
-        x = (screen.width() - width) // 2
-        y = (screen.height() - height) // 2
-        self.move(x, y)
+        center_window(self, width, height)
 
     def set_reload_status(self, success):
         if success:
@@ -623,7 +685,7 @@ class SettingsDialog(QDialog):
 
         title = QLabel("Settings", self)
         title.setStyleSheet(
-            "font-family: 'Segoe UI'; font-size: 15px; font-weight: bold;"
+            f"font-family: {QSS_FONT_FAMILY}; font-size: 15px; font-weight: bold;"
         )
         layout.addWidget(title)
 
@@ -686,7 +748,7 @@ class SettingsDialog(QDialog):
             "Always ask for confirmation before closing", scroll_general_content
         )
         self.cb_confirm.setChecked(self.settings.get("confirm_on_close", True))
-        self.cb_confirm.setStyleSheet("font-family: 'Segoe UI'; font-size: 13px;")
+        self.cb_confirm.setStyleSheet(f"font-family: {QSS_FONT_FAMILY}; font-size: 13px;")
         tg_layout.addWidget(self.cb_confirm)
 
         # Checkbox for Developer Options
@@ -694,14 +756,14 @@ class SettingsDialog(QDialog):
             "Enable Developer Options (Debug Console)", scroll_general_content
         )
         self.cb_dev.setChecked(self.settings.get("developer_mode", False))
-        self.cb_dev.setStyleSheet("font-family: 'Segoe UI'; font-size: 13px;")
+        self.cb_dev.setStyleSheet(f"font-family: {QSS_FONT_FAMILY}; font-size: 13px;")
         tg_layout.addWidget(self.cb_dev)
 
         # Dropdown selection for Theme Style
         theme_row = QHBoxLayout()
         theme_lbl = QLabel("Theme Style:", scroll_general_content)
         theme_lbl.setStyleSheet(
-            "font-family: 'Segoe UI'; font-size: 13px; font-weight: 500;"
+            f"font-family: {QSS_FONT_FAMILY}; font-size: 13px; font-weight: 500;"
         )
         theme_row.addWidget(theme_lbl)
 
@@ -853,7 +915,7 @@ class SettingsDialog(QDialog):
         self.cb_distract.setChecked(
             self.settings.get("enable_distraction_auto_pause", False)
         )
-        self.cb_distract.setStyleSheet("font-family: 'Segoe UI'; font-size: 13px;")
+        self.cb_distract.setStyleSheet(f"font-family: {QSS_FONT_FAMILY}; font-size: 13px;")
         distract_layout.addWidget(self.cb_distract)
 
         self._distraction_apps_local = list(self.settings.get("distraction_apps", []))
@@ -953,25 +1015,25 @@ class SettingsDialog(QDialog):
         btn_about.setIcon(get_svg_icon(INFO_SVG, QSize(14, 14), color_hex="#F59E0B" if is_dark_theme else "#D97706"))
         btn_about.setIconSize(QSize(14, 14))
         btn_about.setFixedHeight(30)
-        btn_about.setStyleSheet("""
-            QPushButton#AboutButton {
+        btn_about.setStyleSheet(f"""
+            QPushButton#AboutButton {{
                 background-color: transparent;
                 color: #D97706;
                 border: 1px solid #D97706;
                 border-radius: 6px;
                 padding: 4px 14px;
                 font-weight: 600;
-                font-family: 'Segoe UI';
+                font-family: {QSS_FONT_FAMILY};
                 font-size: 12px;
-            }
-            QPushButton#AboutButton:hover {
+            }}
+            QPushButton#AboutButton:hover {{
                 background-color: rgba(217, 119, 6, 0.12);
                 border-color: #B45309;
                 color: #B45309;
-            }
-            QPushButton#AboutButton:pressed {
+            }}
+            QPushButton#AboutButton:pressed {{
                 background-color: rgba(217, 119, 6, 0.22);
-            }
+            }}
         """)
         btn_about.clicked.connect(lambda: self.about_requested.emit())
         config_layout.addWidget(btn_about)
@@ -1015,7 +1077,7 @@ class SettingsDialog(QDialog):
 
         self.drive_status_lbl = QLabel("Checking status...", drive_box)
         self.drive_status_lbl.setWordWrap(True)
-        self.drive_status_lbl.setStyleSheet("font-family: 'Segoe UI'; font-size: 12px;")
+        self.drive_status_lbl.setStyleSheet(f"font-family: {QSS_FONT_FAMILY}; font-size: 12px;")
         drive_layout.addWidget(self.drive_status_lbl)
 
         # Disconnected state: Google Sign-in button
@@ -1027,54 +1089,54 @@ class SettingsDialog(QDialog):
 
         is_dark_theme = self.settings.get("dark_mode", False)
         if is_dark_theme:
-            self.btn_drive_auth.setStyleSheet("""
-                QPushButton {
+            self.btn_drive_auth.setStyleSheet(f"""
+                QPushButton {{
                     background-color: #131314;
                     color: #E3E3E3;
                     border: 1px solid #8E918F;
                     border-radius: 18px;
-                    font-family: 'Roboto', 'Segoe UI', sans-serif;
+                    font-family: 'Roboto', {QSS_FONT_FAMILY}, sans-serif;
                     font-size: 13px;
                     font-weight: 500;
                     padding: 0px 16px;
-                }
-                QPushButton:hover {
+                }}
+                QPushButton:hover {{
                     background-color: #202124;
                     border-color: #A8AAA7;
-                }
-                QPushButton:pressed {
+                }}
+                QPushButton:pressed {{
                     background-color: #303134;
-                }
-                QPushButton:disabled {
+                }}
+                QPushButton:disabled {{
                     background-color: #1F1F1F;
                     color: #5E5E5E;
                     border-color: #444444;
-                }
+                }}
             """)
         else:
-            self.btn_drive_auth.setStyleSheet("""
-                QPushButton {
+            self.btn_drive_auth.setStyleSheet(f"""
+                QPushButton {{
                     background-color: #FFFFFF;
                     color: #1F1F1F;
                     border: 1px solid #747775;
                     border-radius: 18px;
-                    font-family: 'Roboto', 'Segoe UI', sans-serif;
+                    font-family: 'Roboto', {QSS_FONT_FAMILY}, sans-serif;
                     font-size: 13px;
                     font-weight: 500;
                     padding: 0px 16px;
-                }
-                QPushButton:hover {
+                }}
+                QPushButton:hover {{
                     background-color: #F8F9FA;
                     border-color: #5E5E5E;
-                }
-                QPushButton:pressed {
+                }}
+                QPushButton:pressed {{
                     background-color: #F1F3F4;
-                }
-                QPushButton:disabled {
+                }}
+                QPushButton:disabled {{
                     background-color: #F5F5F5;
                     color: #A8AAA7;
                     border-color: #E3E3E3;
-                }
+                }}
             """)
         self.btn_drive_auth.clicked.connect(self._on_drive_auth_clicked)
         drive_layout.addWidget(self.btn_drive_auth)
@@ -1117,7 +1179,7 @@ class SettingsDialog(QDialog):
 
         self.cb_drive_auto = QCheckBox("Automatically sync to Google Drive (startup, session save, and periodic)", drive_box)
         self.cb_drive_auto.setChecked(self.settings.get("google_drive_auto_sync", True))
-        self.cb_drive_auto.setStyleSheet("font-family: 'Segoe UI'; font-size: 12px;")
+        self.cb_drive_auto.setStyleSheet(f"font-family: {QSS_FONT_FAMILY}; font-size: 12px;")
         self.cb_drive_auto.toggled.connect(lambda val: self.settings.__setitem__("google_drive_auto_sync", val))
         drive_layout.addWidget(self.cb_drive_auto)
 
@@ -1261,7 +1323,7 @@ class SettingsDialog(QDialog):
             path, _ = QFileDialog.getOpenFileName(
                 self,
                 "Select Business Logo Image",
-                "",
+                _default_save_dir(),
                 "Image files (*.png *.jpg *.jpeg)",
             )
             if path:
@@ -1280,7 +1342,7 @@ class SettingsDialog(QDialog):
         )
         self.logo_spec_lbl.setWordWrap(True)
         self.logo_spec_lbl.setStyleSheet(
-            "color: #64748B; font-size: 10px; font-family: 'Segoe UI';"
+            f"color: #64748B; font-size: 10px; font-family: {QSS_FONT_FAMILY};"
         )
         logo_layout.addWidget(self.logo_spec_lbl)
 
@@ -1311,7 +1373,7 @@ class SettingsDialog(QDialog):
             path, _ = QFileDialog.getOpenFileName(
                 self,
                 "Select Payment QR Code Image",
-                "",
+                _default_save_dir(),
                 "Image files (*.png *.jpg *.jpeg)",
             )
             if not path:
@@ -1342,7 +1404,7 @@ class SettingsDialog(QDialog):
         )
         qr_spec_lbl.setWordWrap(True)
         qr_spec_lbl.setStyleSheet(
-            "color: #64748B; font-size: 10px; font-family: 'Segoe UI';"
+            f"color: #64748B; font-size: 10px; font-family: {QSS_FONT_FAMILY};"
         )
         self.qr_box_layout.addWidget(qr_spec_lbl)
 
@@ -1360,7 +1422,7 @@ class SettingsDialog(QDialog):
             self.settings.get("mask_business_emails", False)
         )
         self.mask_biz_email_cb.setStyleSheet(
-            "font-family: 'Segoe UI'; font-size: 12px;"
+            f"font-family: {QSS_FONT_FAMILY}; font-size: 12px;"
         )
         mask_layout.addWidget(self.mask_biz_email_cb)
 
@@ -1371,7 +1433,7 @@ class SettingsDialog(QDialog):
             self.settings.get("mask_business_phone", False)
         )
         self.mask_biz_phone_cb.setStyleSheet(
-            "font-family: 'Segoe UI'; font-size: 12px;"
+            f"font-family: {QSS_FONT_FAMILY}; font-size: 12px;"
         )
         mask_layout.addWidget(self.mask_biz_phone_cb)
 
@@ -1382,7 +1444,7 @@ class SettingsDialog(QDialog):
             self.settings.get("mask_client_emails", False)
         )
         self.mask_client_email_cb.setStyleSheet(
-            "font-family: 'Segoe UI'; font-size: 12px;"
+            f"font-family: {QSS_FONT_FAMILY}; font-size: 12px;"
         )
         mask_layout.addWidget(self.mask_client_email_cb)
 
@@ -1392,7 +1454,7 @@ class SettingsDialog(QDialog):
         )
         mask_hint.setWordWrap(True)
         mask_hint.setStyleSheet(
-            "color: #64748B; font-size: 10px; font-family: 'Segoe UI';"
+            f"color: #64748B; font-size: 10px; font-family: {QSS_FONT_FAMILY};"
         )
         mask_layout.addWidget(mask_hint)
 
@@ -1716,7 +1778,7 @@ class SettingsDialog(QDialog):
         dest_path, _ = QFileDialog.getSaveFileName(
             self,
             title_text,
-            default_name,
+            os.path.join(_default_save_dir(), default_name),
             "TrueHour Backup Files (*.truehour)",
         )
         if not dest_path:
@@ -1755,7 +1817,10 @@ class SettingsDialog(QDialog):
         from core.backup_manager import import_workspace
 
         src_path, _ = QFileDialog.getOpenFileName(
-            self, "Import Backup Archive", "", "TrueHour Backup Files (*.truehour)"
+            self,
+            "Import Backup Archive",
+            _default_save_dir(),
+            "TrueHour Backup Files (*.truehour);;All Files (*)",
         )
         if not src_path or not os.path.exists(src_path):
             return
@@ -1849,7 +1914,7 @@ class SettingsDialog(QDialog):
                 email = stored.get("email") or "Google Account"
 
             self.drive_status_lbl.setText(f"Connected: {email} (Workspace Sync Active)")
-            self.drive_status_lbl.setStyleSheet("font-family: 'Segoe UI'; font-size: 12px; font-weight: bold; color: #16A34A;")
+            self.drive_status_lbl.setStyleSheet(f"font-family: {QSS_FONT_FAMILY}; font-size: 12px; font-weight: bold; color: #16A34A;")
             self.btn_drive_auth.setVisible(False)
             if hasattr(self, "drive_actions_widget"):
                 self.drive_actions_widget.setVisible(True)
@@ -1862,7 +1927,7 @@ class SettingsDialog(QDialog):
         else:
             self._cached_drive_user_info = {}
             self.drive_status_lbl.setText("Status: Not connected to Google Drive")
-            self.drive_status_lbl.setStyleSheet("font-family: 'Segoe UI'; font-size: 12px; color: #64748B;")
+            self.drive_status_lbl.setStyleSheet(f"font-family: {QSS_FONT_FAMILY}; font-size: 12px; color: #64748B;")
             self.btn_drive_auth.setVisible(True)
             if hasattr(self, "drive_actions_widget"):
                 self.drive_actions_widget.setVisible(False)

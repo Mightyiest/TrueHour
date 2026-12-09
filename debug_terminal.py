@@ -23,6 +23,7 @@ from PyQt6.QtWidgets import (
     QMessageBox,
     QApplication,
 )
+from theme import QSS_FONT_FAMILY, QSS_MONO_FONT_FAMILY, ensure_checkmark_icon
 
 
 class LogSignalEmitter(QObject):
@@ -154,80 +155,72 @@ class DebugTerminalWindow(QDialog):
         self.resize(620, 420)
         self.setMinimumSize(450, 300)
 
-        self.setStyleSheet("""
-            QDialog {
+        chk_path = ensure_checkmark_icon(False)
+        self.setStyleSheet(f"""
+            QDialog {{
                 background-color: #F8FAFC;
-            }
-            QLabel {
-                font-family: 'Segoe UI';
+            }}
+            QLabel {{
+                font-family: {QSS_FONT_FAMILY};
                 font-size: 12px;
                 color: #475569;
-            }
-            QLineEdit {
+            }}
+            QLineEdit {{
                 background-color: #FFFFFF;
                 border: 1px solid #E2E8F0;
                 border-radius: 6px;
                 padding: 6px 10px;
-                font-family: 'Segoe UI';
+                font-family: {QSS_FONT_FAMILY};
                 font-size: 12px;
                 color: #0F172A;
-            }
-            QLineEdit:focus {
+            }}
+            QLineEdit:focus {{
                 border: 1px solid #0078D4;
-            }
-            QPlainTextEdit {
+            }}
+            QPlainTextEdit {{
                 background-color: #0F172A;
                 color: #F8FAFC;
-                font-family: 'Consolas', 'Courier New', monospace;
+                font-family: {QSS_MONO_FONT_FAMILY}, monospace;
                 font-size: 11px;
                 border: 1px solid #1E293B;
                 border-radius: 8px;
                 padding: 6px;
-            }
-            QCheckBox {
-                font-family: 'Segoe UI';
+            }}
+            QCheckBox {{
+                font-family: {QSS_FONT_FAMILY};
                 font-size: 12px;
                 color: #475569;
-            }
-            QCheckBox::indicator {
+            }}
+            QCheckBox::indicator {{
                 width: 14px;
                 height: 14px;
                 border: 1.5px solid #94A3B8;
                 border-radius: 3px;
                 background-color: #FFFFFF;
-            }
-            QCheckBox::indicator:checked {
+            }}
+            QCheckBox::indicator:checked {{
                 border-color: #0078D4;
                 background-color: #0078D4;
-                image: url(CHECKMARK_PATH);
-            }
-            QPushButton {
+                image: url("{chk_path}");
+            }}
+            QPushButton {{
                 background-color: #FFFFFF;
                 color: #0F172A;
                 border: 1px solid #E2E8F0;
                 border-radius: 6px;
                 padding: 5px 14px;
-                font-family: 'Segoe UI';
+                font-family: {QSS_FONT_FAMILY};
                 font-size: 12px;
                 font-weight: 500;
-            }
-            QPushButton:hover {
+            }}
+            QPushButton:hover {{
                 background-color: #F1F5F9;
                 border-color: #CBD5E1;
-            }
-            QPushButton:pressed {
+            }}
+            QPushButton:pressed {{
                 background-color: #E2E8F0;
-            }
+            }}
         """)
-
-        from config import get_app_data_dir
-        import os
-
-        chk_path = os.path.join(get_app_data_dir(), "checkmark.png").replace("\\", "/")
-        if os.path.exists(chk_path):
-            self.setStyleSheet(self.styleSheet().replace("CHECKMARK_PATH", chk_path))
-        else:
-            self.setStyleSheet(self.styleSheet().replace("CHECKMARK_PATH", ""))
 
         self.init_ui()
 
@@ -455,6 +448,7 @@ class DebugTerminalWindow(QDialog):
 
 if __name__ == "__main__":
     app = QApplication(sys.argv)
+    app.setStyle("Fusion")
     # Start in standalone client mode
     window = DebugTerminalWindow()
     window.show()

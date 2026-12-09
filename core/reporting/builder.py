@@ -24,7 +24,8 @@ def generate_report(job_id: str):
     report_type = job.report_type
 
     # 1. Check Cache
-    cached_path = get_cached_report(report_type, start_date, end_date, job.export_format)
+    export_format = job.export_format
+    cached_path = get_cached_report(report_type, start_date, end_date, export_format)
     if cached_path and job.output_path:
         import shutil
 
@@ -98,13 +99,9 @@ def generate_report(job_id: str):
     # 5. Export Report
     update_job(job_id, ReportStatus.RUNNING, 90)
 
-    export_format = report_type.lower()
+    export_format = job.export_format
     output_path = job.output_path
-    if output_path:
-        _, ext = os.path.splitext(output_path)
-        if ext:
-            export_format = ext[1:].lower()
-    else:
+    if not output_path:
         # Default fallback output path
         output_path = os.path.join(
             get_app_data_dir(), f"Report_{start_date}_{end_date}.{export_format}"

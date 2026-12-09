@@ -1,4 +1,8 @@
 import os
+import re
+import stat
+import socket
+import platform
 import zipfile
 import json
 import shutil
@@ -71,6 +75,7 @@ EXCLUDED_BACKUP_FILENAMES = {
     "token.json",
     "token.pickle",
     "client_secret.json",
+    ".DS_Store",
 }
 
 EXCLUDED_BACKUP_EXTENSIONS = (
@@ -79,13 +84,134 @@ EXCLUDED_BACKUP_EXTENSIONS = (
     ".tmp",
 )
 
+LOGO_IMAGE_EXTENSIONS = (".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".svg")
+
+
+def _get_source_machine() -> str:
+    return (
+        os.environ.get("COMPUTERNAME", "")
+        or os.environ.get("HOSTNAME", "")
+        or socket.gethostname()
+        or platform.node()
+        or "unknown"
+    )
+
+
+def _find_logo_filename(logo_dir: str):
+    """Return the first valid image file in a logo directory, skipping OS metadata files."""
+    if not os.path.isdir(logo_dir):
+        return None
+    for name in sorted(os.listdir(logo_dir)):
+        if _should_skip_backup_file(name):
+            continue
+        if name.lower().endswith(LOGO_IMAGE_EXTENSIONS):
+            return name
+    return None
+
+
+def _safe_extract_zip(src_zip_path: str, dest_dir: str) -> bool:
+    """
+    Safely extract a ZIP archive with cross-OS backslash normalization and Zip Slip protection.
+    Rejects path traversal ('..'), absolute/drive-prefixed entries, and symlinks.
+    """
+    dest_root = os.path.realpath(dest_dir)
+    dest_prefix = dest_root if dest_root.endswith(os.path.sep) else dest_root + os.path.sep
+
+    with zipfile.ZipFile(src_zip_path, "r") as zipf:
+        for info in zipf.infolist():
+            mode = info.external_attr >> 16
+            if stat.S_ISLNK(mode):
+                logger.error(f"Security Alert: Unsafe symlink entry prevented: {info.filename}")
+                return False
+
+            normalized = info.filename.replace("\\", "/")
+            if normalized.startswith("/") or re.match(r"^[A-Za-z]:", normalized):
+                logger.error(f"Security Alert: Unsafe absolute zip entry prevented: {info.filename}")
+                return False
+
+            parts = [p for p in normalized.split("/") if p not in ("", ".")]
+            if ".." in parts:
+                logger.error(f"Security Alert: Unsafe zip entry prevented (path traversal): {info.filename}")
+                return False
+
+            target_path = os.path.realpath(os.path.join(dest_root, *parts)) if parts else dest_root
+            if not (target_path == dest_root or target_path.startswith(dest_prefix)):
+                logger.error(f"Security Alert: Unsafe zip entry prevented (escape): {info.filename}")
+                return False
+
+            if info.is_dir() or normalized.endswith("/"):
+                os.makedirs(target_path, exist_ok=True)
+            else:
+                parent = os.path.dirname(target_path)
+                if parent:
+                    os.makedirs(parent, exist_ok=True)
+                with zipf.open(info, "r") as src_f, open(target_path, "wb") as dst_f:
+                    shutil.copyfileobj(src_f, dst_f)
+    return True
+
+
+def _restore_file_safely(src_file: str, dst_file: str, is_sqlite: bool = False) -> None:
+    """Copy a restored file into place safely (atomic replace for SQLite + owner rw on POSIX)."""
+    if is_sqlite:
+        import sqlite3
+
+        if os.path.exists(dst_file):
+            try:
+                conn = sqlite3.connect(dst_file, timeout=5.0)
+                try:
+                    conn.execute("PRAGMA wal_checkpoint(TRUNCATE);")
+                finally:
+                    conn.close()
+            except Exception:
+                pass
+
+        for ext in ("-wal", "-shm"):
+            stale_wal = dst_file + ext
+            if os.path.exists(stale_wal):
+                try:
+                    os.remove(stale_wal)
+                except Exception:
+                    pass
+
+        tmp_dst = dst_file + ".restore.tmp"
+        try:
+            shutil.copy2(src_file, tmp_dst)
+            if os.name == "posix":
+                try:
+                    os.chmod(tmp_dst, 0o600)
+                except Exception:
+                    pass
+            os.replace(tmp_dst, dst_file)
+        finally:
+            if os.path.exists(tmp_dst):
+                try:
+                    os.remove(tmp_dst)
+                except Exception:
+                    pass
+
+        for ext in ("-wal", "-shm"):
+            stale_wal = dst_file + ext
+            if os.path.exists(stale_wal):
+                try:
+                    os.remove(stale_wal)
+                except Exception:
+                    pass
+    else:
+        shutil.copy2(src_file, dst_file)
+
+    if os.name == "posix" and os.path.exists(dst_file):
+        try:
+            os.chmod(dst_file, 0o600)
+        except Exception:
+            pass
+
 
 def _should_skip_backup_file(filename: str) -> bool:
-    """Returns True if the file is an OAuth token, secrets file, or database lock file."""
-    base = os.path.basename(filename)
-    if base in EXCLUDED_BACKUP_FILENAMES:
+    """Returns True if the file is an OAuth token, secrets file, macOS metadata, or DB lock file."""
+    base = os.path.basename(filename.replace("\\", "/"))
+    if base in EXCLUDED_BACKUP_FILENAMES or base.startswith("._"):
         return True
-    if any(filename.endswith(ext) for ext in EXCLUDED_BACKUP_EXTENSIONS):
+    if any(base.endswith(ext) for ext in EXCLUDED_BACKUP_EXTENSIONS):
         return True
     return False
 
@@ -271,8 +397,7 @@ def backup_settings(
             "key_derivation": "pbkdf2",
             "encrypted": password is not None,
             "created_at": datetime.now().isoformat(),
-            "source_machine": os.environ.get("COMPUTERNAME", "")
-            or os.environ.get("HOSTNAME", "unknown"),
+            "source_machine": _get_source_machine(),
         }
         if salt_bytes:
             meta["salt_hex"] = salt_bytes.hex()
@@ -292,7 +417,7 @@ def backup_settings(
                         continue
 
                     full_path = os.path.join(root, file)
-                    rel_path = os.path.relpath(full_path, profile_dir)
+                    rel_path = os.path.relpath(full_path, profile_dir).replace("\\", "/")
 
                     if rel_path == "app_settings.json":
                         try:
@@ -351,8 +476,7 @@ def backup_workspace(
             "key_derivation": "pbkdf2",
             "encrypted": password is not None,
             "created_at": datetime.now().isoformat(),
-            "source_machine": os.environ.get("COMPUTERNAME", "")
-            or os.environ.get("HOSTNAME", "unknown"),
+            "source_machine": _get_source_machine(),
             "active_profile": active_profile,
             "profiles": discovered_profiles,
             "total_sessions": total_sessions,
@@ -462,17 +586,8 @@ def import_settings(
 
     with tempfile.TemporaryDirectory() as tmpdir:
         try:
-            with zipfile.ZipFile(src_zip_path, "r") as zipf:
-                target_dir = os.path.abspath(tmpdir)
-                if not target_dir.endswith(os.path.sep):
-                    target_dir += os.path.sep
-
-                for member in zipf.namelist():
-                    target_path = os.path.abspath(os.path.join(tmpdir, member))
-                    if not (target_path == os.path.abspath(tmpdir) or target_path.startswith(target_dir)):
-                        logger.error(f"Security Alert: Unsafe zip entry prevented: {member}")
-                        return "error"
-                zipf.extractall(tmpdir)
+            if not _safe_extract_zip(src_zip_path, tmpdir):
+                return "error"
         except Exception as e:
             logger.error(f"Failed to extract zip file: {e}")
             return "error"
@@ -553,10 +668,9 @@ def import_settings(
         try:
             logo_dir = os.path.join(tmpdir, "logo")
             extracted_logo_path = None
-            if os.path.exists(logo_dir) and os.path.isdir(logo_dir):
-                logo_files = os.listdir(logo_dir)
-                if logo_files:
-                    extracted_logo_path = os.path.join(target_profile_dir, "logo", logo_files[0])
+            logo_fname = _find_logo_filename(logo_dir)
+            if logo_fname:
+                extracted_logo_path = os.path.join(target_profile_dir, "logo", logo_fname)
 
             for root, _, files in os.walk(tmpdir):
                 rel_dir = os.path.relpath(root, tmpdir)
@@ -568,16 +682,8 @@ def import_settings(
                         continue
                     src_file = os.path.join(root, file)
                     dst_file = os.path.join(target_dir, file)
-                    if file == "truehour.db":
-                        for ext in ("-wal", "-shm"):
-                            stale_wal = dst_file + ext
-                            if os.path.exists(stale_wal):
-                                try:
-                                    os.remove(stale_wal)
-                                except Exception:
-                                    pass
                     try:
-                        shutil.copy2(src_file, dst_file)
+                        _restore_file_safely(src_file, dst_file, is_sqlite=(file == "truehour.db"))
                     except Exception as copy_err:
                         logger.warning(f"Skipped locked file '{file}': {copy_err}")
 
@@ -639,17 +745,8 @@ def import_workspace(
     with tempfile.TemporaryDirectory() as tmpdir:
         # 1. Zip Slip Prevention & Extraction
         try:
-            with zipfile.ZipFile(src_zip_path, "r") as zipf:
-                target_dir = os.path.abspath(tmpdir)
-                if not target_dir.endswith(os.path.sep):
-                    target_dir += os.path.sep
-
-                for member in zipf.namelist():
-                    target_path = os.path.abspath(os.path.join(tmpdir, member))
-                    if not (target_path == os.path.abspath(tmpdir) or target_path.startswith(target_dir)):
-                        logger.error(f"Security Alert: Unsafe zip entry prevented (path traversal): {member}")
-                        return {"status": "error", "message": "Unsafe path traversal detected."}
-                zipf.extractall(tmpdir)
+            if not _safe_extract_zip(src_zip_path, tmpdir):
+                return {"status": "error", "message": "Unsafe path traversal detected."}
         except Exception as e:
             logger.error(f"Failed to extract zip file: {e}")
             return {"status": "error", "message": str(e)}
@@ -736,8 +833,9 @@ def import_workspace(
                         )
 
                         logo_dir = os.path.join(src_prof_dir, "logo")
-                        if os.path.exists(logo_dir) and os.listdir(logo_dir):
-                            extracted_logo_path = os.path.join(dest_prof_dir, "logo", os.listdir(logo_dir)[0])
+                        logo_fname = _find_logo_filename(logo_dir)
+                        if logo_fname:
+                            extracted_logo_path = os.path.join(dest_prof_dir, "logo", logo_fname)
                             restored_settings["business_logo_path"] = extracted_logo_path
 
                         with open(src_settings_path, "w", encoding="utf-8") as f:
@@ -760,16 +858,8 @@ def import_workspace(
 
                         src_file = os.path.join(root, file)
                         dst_file = os.path.join(target_dir, file)
-                        if file == "truehour.db":
-                            for ext in ("-wal", "-shm"):
-                                stale_wal = dst_file + ext
-                                if os.path.exists(stale_wal):
-                                    try:
-                                        os.remove(stale_wal)
-                                    except Exception:
-                                        pass
                         try:
-                            shutil.copy2(src_file, dst_file)
+                            _restore_file_safely(src_file, dst_file, is_sqlite=(file == "truehour.db"))
                         except Exception as copy_err:
                             logger.warning(f"Skipped copying '{file}': {copy_err}")
 

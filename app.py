@@ -13,8 +13,8 @@ import time
 import traceback
 from datetime import datetime
 
-from PyQt6.QtCore import QFileInfo, QObject, QSize, Qt, QTimer, pyqtSignal
-from PyQt6.QtGui import QColor, QImage, QPixmap, QIcon, QKeySequence, QShortcut
+from PyQt6.QtCore import QEvent, QFileInfo, QObject, QSize, Qt, QTimer, pyqtSignal
+from PyQt6.QtGui import QAction, QColor, QImage, QPixmap, QIcon, QKeySequence, QShortcut
 from PyQt6.QtWidgets import (
     QApplication,
     QMainWindow,
@@ -37,6 +37,7 @@ from PyQt6.QtWidgets import (
     QFileIconProvider,
 )
 
+import config
 from tracker import AppTracker
 from config import get_app_data_dir, open_file, get_app_data_root, DynamicPath
 from report import (
@@ -68,6 +69,8 @@ from utils.icon_utils import pil_to_pixmap, get_native_icon_pixmap
 from workers.report_worker import ReportWorker
 from theme import (
     FONT_FAMILY,
+    QSS_FONT_FAMILY,
+    make_font,
     get_tag_color,
     get_light_palette,
     ensure_checkmark_icon,
@@ -76,14 +79,100 @@ from theme import (
     get_qss_style,
     get_dark_palette,
 )
-import ctypes
+
+# Configure SSL certificate bundle early for frozen macOS/POSIX builds
+if hasattr(config, "configure_ssl_cert_env"):
+    config.configure_ssl_cert_env()
 
 # Global Constants & Paths
 ICON_DIR = os.path.dirname(os.path.abspath(__file__))
-ICON_PATH = os.path.join(ICON_DIR, "icon.ico")
+ICON_PATH = (
+    config.get_resource_path("icon.ico")
+    if hasattr(config, "get_resource_path")
+    else os.path.join(ICON_DIR, "icon.ico")
+)
 APP_SETTINGS_FILE = DynamicPath(
     lambda: os.path.join(get_app_data_dir(), "app_settings.json")
 )
+
+
+def _default_save_dir() -> str:
+    """Return a writable default directory (~/Documents or ~) for native file dialogs."""
+    docs = os.path.expanduser("~/Documents")
+    if os.path.isdir(docs):
+        return docs
+    return os.path.expanduser("~")
+
+
+def _load_app_icon() -> QIcon:
+    """Resolve and load the application/tray icon with macOS-friendly PNG/SVG fallbacks."""
+    candidates = []
+    if hasattr(config, "get_resource_path"):
+        if sys.platform == "darwin":
+            candidates.extend(
+                [
+                    config.get_resource_path("icon.png"),
+                    config.get_resource_path(os.path.join("docs", "logo.png")),
+                    config.get_resource_path("icon.icns"),
+                    config.get_resource_path("icon.ico"),
+                ]
+            )
+        else:
+            candidates.extend(
+                [
+                    config.get_resource_path("icon.ico"),
+                    config.get_resource_path("icon.png"),
+                    config.get_resource_path(os.path.join("docs", "logo.png")),
+                ]
+            )
+    candidates.append(ICON_PATH)
+
+    for path in candidates:
+        if path and os.path.exists(path):
+            try:
+                icon = QIcon(path)
+                if not icon.isNull():
+                    return icon
+            except Exception:
+                pass
+    try:
+        return get_svg_icon(SHIELD_SVG, QSize(32, 32), color_hex="#0078D4")
+    except Exception:
+        return QIcon()
+
+
+def _normalize_distraction_target(app_name: str, exe_path: str) -> str:
+    """Resolve a stable distraction identifier, handling macOS .app bundles and avoiding generic runners."""
+    generic_runners = {
+        "electron",
+        "electron helper",
+        "python",
+        "python3",
+        "node",
+        "java",
+        "javaw",
+        "ruby",
+        "perl",
+        "sh",
+        "bash",
+        "zsh",
+    }
+    clean_path = (exe_path or "").strip().rstrip("/\\")
+    if sys.platform == "darwin" or ".app" in clean_path.lower():
+        if clean_path:
+            parts = clean_path.replace("\\", "/").split("/")
+            for part in parts:
+                if part.lower().endswith(".app"):
+                    stem = part[:-4].strip()
+                    if stem:
+                        return stem
+            base = os.path.basename(clean_path)
+            if base and base.lower() not in generic_runners:
+                return base
+        return (app_name or "").strip()
+
+    exe_name = os.path.basename(clean_path).lower() if clean_path else ""
+    return exe_name if exe_name else (app_name or "").strip()
 
 
 from crypto import _get_secure_key, _encrypt_string, _decrypt_string
@@ -136,7 +225,11 @@ sys.excepthook = handle_exception
 
 # ── Force Windows to use Light Mode ──────────────────────────────────
 def _force_light_mode():
+    if sys.platform != "win32":
+        return
     try:
+        import ctypes
+
         # 0=Default, 1=AllowDark, 2=ForceDark, 3=ForceLight
         ctypes.windll.uxtheme.SetPreferredAppMode(3)
         ctypes.windll.uxtheme.FlushMenuThemes()
@@ -145,6 +238,21 @@ def _force_light_mode():
 
 
 _force_light_mode()
+
+
+class _MacDockReopenFilter(QObject):
+    """Restores the hidden main window when the user clicks the macOS Dock icon."""
+
+    def __init__(self, main_window):
+        super().__init__(main_window)
+        self._main_window = main_window
+
+    def eventFilter(self, obj, event):
+        if event.type() == QEvent.Type.ApplicationActivate:
+            win = self._main_window
+            if win is not None and (win.isHidden() or win.isMinimized()):
+                win._restore_main_window()
+        return False
 
 
 # ── Thread-Safe Signals ──────────────────────────────────────────────
@@ -203,22 +311,23 @@ class TrueHourApp(QMainWindow):
         self._center_window(self, 440, 520)
         self.setMinimumSize(440, 500)
 
-        if os.path.exists(ICON_PATH):
+        app_icon = _load_app_icon()
+        if not app_icon.isNull():
             try:
-                self.setWindowIcon(QIcon(ICON_PATH))
+                self.setWindowIcon(app_icon)
+                app_inst = QApplication.instance()
+                if app_inst is not None and app_inst.windowIcon().isNull():
+                    app_inst.setWindowIcon(app_icon)
             except Exception:
                 pass
 
         # Initialize System Tray Icon
         self.tray_icon = QSystemTrayIcon(self)
-        if os.path.exists(ICON_PATH):
-            self.tray_icon.setIcon(QIcon(ICON_PATH))
-        else:
-            self.tray_icon.setIcon(self.windowIcon())
+        self.tray_icon.setIcon(app_icon if not app_icon.isNull() else self.windowIcon())
 
         self.tray_menu = QMenu()
         show_action = self.tray_menu.addAction("Show/Restore")
-        show_action.triggered.connect(self.showNormal)
+        show_action.triggered.connect(self._restore_main_window)
 
         self.tray_pause_action = self.tray_menu.addAction("Pause Tracking")
         self.tray_pause_action.triggered.connect(self._on_pause)
@@ -226,18 +335,25 @@ class TrueHourApp(QMainWindow):
 
         self.tray_menu.addSeparator()
         quit_action = self.tray_menu.addAction("Exit")
-        quit_action.triggered.connect(self.close)
+        quit_action.triggered.connect(self._on_tray_quit)
 
         self.tray_icon.setContextMenu(self.tray_menu)
         self.tray_icon.activated.connect(self._on_tray_icon_activated)
         self.tray_icon.show()
 
-        # Standalone debug console is launched as an independent process on demand.
+        if sys.platform == "darwin":
+            self._setup_macos_menubar()
+            app_inst = QApplication.instance()
+            if app_inst is not None:
+                self._dock_reopen_filter = _MacDockReopenFilter(self)
+                app_inst.installEventFilter(self._dock_reopen_filter)
+
+        # Standalone debug console is launched on demand (in-process on macOS).
 
         self._build_ui()
 
-        # Keyboard shortcut for toggling debug console (Ctrl+`)
-        self.shortcut_debug = QShortcut(QKeySequence("Ctrl+`"), self)
+        # Keyboard shortcut for toggling debug console (Ctrl+Shift+D avoids macOS reserved Cmd+`)
+        self.shortcut_debug = QShortcut(QKeySequence("Ctrl+Shift+D"), self)
         self.shortcut_debug.activated.connect(self._toggle_debug_console)
 
         self.clock_timer = QTimer(self)
@@ -401,7 +517,7 @@ class TrueHourApp(QMainWindow):
                     self,
                     "Cloud Backup Conflict",
                     (
-                        f"Your Google Drive backup contains more sessions ({remote_sessions}) than this PC "
+                        f"Your Google Drive backup contains more sessions ({remote_sessions}) than this computer "
                         f"({preflight_data.get('local_sessions', 0)}).\n\n"
                         "Automatic sync has been paused to protect your cloud data from accidental loss. "
                         "You can restore from cloud or force sync via Settings > Google Drive Cloud Sync."
@@ -468,16 +584,66 @@ class TrueHourApp(QMainWindow):
         self._restore_worker.finished.connect(_on_restore_finished)
         self._restore_worker.start()
 
+    def _setup_macos_menubar(self):
+        """Add standard macOS application menu items (About and Settings/Preferences)."""
+        menubar = self.menuBar()
+        app_menu = menubar.addMenu("TrueHour")
+
+        about_act = QAction("About TrueHour", self)
+        about_act.setMenuRole(QAction.MenuRole.AboutRole)
+        about_act.triggered.connect(self._show_about_dialog)
+        app_menu.addAction(about_act)
+
+        prefs_act = QAction("Settings...", self)
+        prefs_act.setShortcut(QKeySequence.StandardKey.Preferences)
+        prefs_act.setMenuRole(QAction.MenuRole.PreferencesRole)
+        prefs_act.triggered.connect(self._show_settings)
+        app_menu.addAction(prefs_act)
+
+    def _restore_main_window(self):
+        self.showNormal()
+        self.raise_()
+        self.activateWindow()
+
+    def _on_tray_quit(self):
+        if not self.isVisible():
+            self._restore_main_window()
+        self.close()
+
     def _toggle_debug_console(self):
         import subprocess
         import sys
 
         logger.info("[Action] Toggled Debug Console")
+        if sys.platform == "darwin":
+            try:
+                from debug_terminal import DebugTerminalWindow
+
+                if (
+                    not hasattr(self, "_debug_console_win")
+                    or self._debug_console_win is None
+                ):
+                    self._debug_console_win = DebugTerminalWindow(
+                        collector=log_collector, parent=None
+                    )
+                if self._debug_console_win.isVisible():
+                    self._debug_console_win.raise_()
+                    self._debug_console_win.activateWindow()
+                else:
+                    self._debug_console_win.show()
+                    self._debug_console_win.raise_()
+                    self._debug_console_win.activateWindow()
+            except Exception as e:
+                logger.error(f"Failed to open in-process debug console: {e}")
+            return
+
         try:
             if getattr(sys, "frozen", False):
                 subprocess.Popen([sys.executable, "--debug-console"])
             else:
-                subprocess.Popen([sys.executable, sys.argv[0], "--debug-console"])
+                subprocess.Popen(
+                    [sys.executable, os.path.abspath(sys.argv[0]), "--debug-console"]
+                )
         except Exception as e:
             logger.error(f"Failed to launch standalone debug console: {e}")
 
@@ -595,21 +761,21 @@ class TrueHourApp(QMainWindow):
         self.clock_label = QLabel("00:00:00", self)
         self.clock_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.clock_label.setStyleSheet(
-            "font-family: 'Segoe UI'; font-size: 36px; font-weight: bold; color: #0F172A;"
+            f"font-family: {QSS_FONT_FAMILY}; font-size: 36px; font-weight: bold; color: #0F172A;"
         )
         ctrl_layout.addWidget(self.clock_label)
 
         self.earnings_label = QLabel("", self)
         self.earnings_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.earnings_label.setStyleSheet(
-            "font-family: 'Segoe UI'; font-size: 13px; font-weight: bold; color: #16A34A;"
+            f"font-family: {QSS_FONT_FAMILY}; font-size: 13px; font-weight: bold; color: #16A34A;"
         )
         ctrl_layout.addWidget(self.earnings_label)
 
         self.active_label = QLabel("Ready to track", self)
         self.active_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.active_label.setStyleSheet(
-            "font-family: 'Segoe UI'; font-size: 10px; color: #475569;"
+            f"font-family: {QSS_FONT_FAMILY}; font-size: 10px; color: #475569;"
         )
         ctrl_layout.addWidget(self.active_label)
 
@@ -642,7 +808,7 @@ class TrueHourApp(QMainWindow):
         app_sec_hdr = QHBoxLayout()
         app_sec_lbl = QLabel("Application usage", self)
         app_sec_lbl.setStyleSheet(
-            "font-family: 'Segoe UI'; font-size: 10px; color: #616161;"
+            f"font-family: {QSS_FONT_FAMILY}; font-size: 10px; color: #616161;"
         )
         app_sec_hdr.addWidget(app_sec_lbl)
         body_layout.addLayout(app_sec_hdr)
@@ -672,7 +838,7 @@ class TrueHourApp(QMainWindow):
         self.placeholder_lbl = QLabel("Click Start to begin tracking", self)
         self.placeholder_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.placeholder_lbl.setStyleSheet(
-            "font-family: 'Segoe UI'; font-size: 13px; color: #ABABAB; margin: 40px;"
+            f"font-family: {QSS_FONT_FAMILY}; font-size: 13px; color: #ABABAB; margin: 40px;"
         )
         self.scroll_layout.insertWidget(0, self.placeholder_lbl)
 
@@ -685,7 +851,7 @@ class TrueHourApp(QMainWindow):
 
         total_lbl = QLabel("Total session time", self)
         total_lbl.setStyleSheet(
-            "font-family: 'Segoe UI'; font-size: 10px; color: #616161;"
+            f"font-family: {QSS_FONT_FAMILY}; font-size: 10px; color: #616161;"
         )
         footer_layout.addWidget(total_lbl)
 
@@ -693,7 +859,7 @@ class TrueHourApp(QMainWindow):
 
         self.total_label = QLabel("0h 00m 00s", self)
         self.total_label.setStyleSheet(
-            "font-family: 'Segoe UI'; font-size: 14px; font-weight: bold; color: #0078D4;"
+            f"font-family: {QSS_FONT_FAMILY}; font-size: 14px; font-weight: bold; color: #0078D4;"
         )
         footer_layout.addWidget(self.total_label, alignment=Qt.AlignmentFlag.AlignRight)
         body_layout.addWidget(self.footer_card)
@@ -705,19 +871,19 @@ class TrueHourApp(QMainWindow):
 
         self.debug_btn = QPushButton("🐞 Debug Console", self)
         self.debug_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.debug_btn.setStyleSheet("""
-            QPushButton {
+        self.debug_btn.setStyleSheet(f"""
+            QPushButton {{
                 color: #ABABAB;
                 font-size: 9px;
-                font-family: 'Segoe UI';
+                font-family: {QSS_FONT_FAMILY};
                 background: none;
                 border: none;
                 padding: 0px;
-            }
-            QPushButton:hover {
+            }}
+            QPushButton:hover {{
                 color: #0078D4;
                 text-decoration: underline;
-            }
+            }}
         """)
         self.debug_btn.clicked.connect(self._toggle_debug_console)
         bottom_bar_layout.addWidget(
@@ -726,19 +892,19 @@ class TrueHourApp(QMainWindow):
 
         self.test_btn = QPushButton("⚡ Test Logs", self)
         self.test_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.test_btn.setStyleSheet("""
-            QPushButton {
+        self.test_btn.setStyleSheet(f"""
+            QPushButton {{
                 color: #ABABAB;
                 font-size: 9px;
-                font-family: 'Segoe UI';
+                font-family: {QSS_FONT_FAMILY};
                 background: none;
                 border: none;
                 padding: 0px;
-            }
-            QPushButton:hover {
+            }}
+            QPushButton:hover {{
                 color: #F59E0B;
                 text-decoration: underline;
-            }
+            }}
         """)
         self.test_btn.clicked.connect(self._trigger_diagnostic_logs)
         bottom_bar_layout.addWidget(self.test_btn, alignment=Qt.AlignmentFlag.AlignLeft)
@@ -833,7 +999,23 @@ class TrueHourApp(QMainWindow):
         except Exception as e:
             logger.warning(f"[DriveSync] Exit cloud sync wait failed: {e}")
 
+        if hasattr(self, "_debug_console_win") and self._debug_console_win is not None:
+            try:
+                self._debug_console_win.hide()
+                self._debug_console_win.deleteLater()
+            except Exception:
+                pass
+
+        if hasattr(self, "tray_icon") and self.tray_icon is not None:
+            try:
+                self.tray_icon.hide()
+            except Exception:
+                pass
+
         event.accept()
+        app_inst = QApplication.instance()
+        if app_inst is not None:
+            app_inst.quit()
 
     def _on_start(self):
         logger.info("[Action] Clicked Start Tracking")
@@ -901,7 +1083,7 @@ class TrueHourApp(QMainWindow):
         self.placeholder_lbl = QLabel("Waiting for app activity...", self)
         self.placeholder_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.placeholder_lbl.setStyleSheet(
-            "font-family: 'Segoe UI'; font-size: 13px; color: #ABABAB; margin: 20px;"
+            f"font-family: {QSS_FONT_FAMILY}; font-size: 13px; color: #ABABAB; margin: 20px;"
         )
         self.scroll_layout.insertWidget(0, self.placeholder_lbl)
         self._showing_placeholder = True
@@ -1095,6 +1277,10 @@ class TrueHourApp(QMainWindow):
         self._check_weekly_goal_milestones()
 
     def _on_tray_icon_activated(self, reason):
+        # On macOS, clicking a status-bar icon opens its context menu natively;
+        # toggling window visibility on Trigger conflicts with menu interaction.
+        if sys.platform == "darwin":
+            return
         if reason in (
             QSystemTrayIcon.ActivationReason.DoubleClick,
             QSystemTrayIcon.ActivationReason.Trigger,
@@ -1102,8 +1288,7 @@ class TrueHourApp(QMainWindow):
             if self.isVisible():
                 self.hide()
             else:
-                self.showNormal()
-                self.activateWindow()
+                self._restore_main_window()
 
     def _show_tray_notification(self, title, message):
         if hasattr(self, "tray_icon") and self.tray_icon.isVisible():
@@ -1455,7 +1640,7 @@ class TrueHourApp(QMainWindow):
                 self.placeholder_lbl = QLabel("Waiting for app activity...", self)
                 self.placeholder_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
                 self.placeholder_lbl.setStyleSheet(
-                    "font-family: 'Segoe UI'; font-size: 13px; color: #ABABAB; margin: 20px;"
+                    f"font-family: {QSS_FONT_FAMILY}; font-size: 13px; color: #ABABAB; margin: 20px;"
                 )
                 self.scroll_layout.insertWidget(0, self.placeholder_lbl)
                 self._showing_placeholder = True
@@ -1577,8 +1762,7 @@ class TrueHourApp(QMainWindow):
 
     def _show_app_context_menu(self, app_name, exe_path, global_pos):
         menu = QMenu(self)
-        exe_name = os.path.basename(exe_path).lower() if exe_path else ""
-        target = exe_name if exe_name else app_name
+        target = _normalize_distraction_target(app_name, exe_path)
         if not target:
             return
 
@@ -1928,23 +2112,44 @@ class TrueHourApp(QMainWindow):
                     self.enable_bank_details = data.get("enable_bank_details", True)
 
                     if "bank_holder_enc" in data:
-                        self.bank_holder = _decrypt_string(
-                            data.get("bank_holder_enc", ""), sec_key
+                        def _decrypt_bank_field(enc_val: str) -> str:
+                            if not enc_val:
+                                return ""
+                            dec = _decrypt_string(enc_val, sec_key)
+                            if dec or sys.platform != "darwin":
+                                return dec
+                            # Legacy macOS fallback: settings encrypted before IOPlatformUUID key derivation
+                            import hashlib
+                            import crypto as _crypto_mod
+
+                            legacy_fn = getattr(_crypto_mod, "_get_legacy_darwin_key", None)
+                            if callable(legacy_fn):
+                                legacy_key = legacy_fn(self.anonymous_user_id)
+                            elif self.anonymous_user_id:
+                                legacy_key = hashlib.sha256(
+                                    f"TrueHour:{self.anonymous_user_id}:default_host".encode("utf-8")
+                                ).hexdigest()
+                            else:
+                                legacy_key = "default_key_seed"
+                            return _decrypt_string(enc_val, legacy_key)
+
+                        self.bank_holder = _decrypt_bank_field(
+                            data.get("bank_holder_enc", "")
                         )
-                        self.bank_account = _decrypt_string(
-                            data.get("bank_account_enc", ""), sec_key
+                        self.bank_account = _decrypt_bank_field(
+                            data.get("bank_account_enc", "")
                         )
-                        self.bank_routing = _decrypt_string(
-                            data.get("bank_routing_enc", ""), sec_key
+                        self.bank_routing = _decrypt_bank_field(
+                            data.get("bank_routing_enc", "")
                         )
-                        self.bank_swift = _decrypt_string(
-                            data.get("bank_swift_enc", ""), sec_key
+                        self.bank_swift = _decrypt_bank_field(
+                            data.get("bank_swift_enc", "")
                         )
-                        self.bank_name = _decrypt_string(
-                            data.get("bank_name_enc", ""), sec_key
+                        self.bank_name = _decrypt_bank_field(
+                            data.get("bank_name_enc", "")
                         )
-                        self.bank_address = _decrypt_string(
-                            data.get("bank_address_enc", ""), sec_key
+                        self.bank_address = _decrypt_bank_field(
+                            data.get("bank_address_enc", "")
                         )
                     else:
                         self.bank_holder = data.get("bank_holder", "")
@@ -2122,22 +2327,22 @@ class TrueHourApp(QMainWindow):
         if hasattr(self, "clock_label"):
             if is_dark:
                 self.clock_label.setStyleSheet(
-                    "font-family: 'Segoe UI'; font-size: 36px; font-weight: bold; color: #F3F4F6;"
+                    f"font-family: {QSS_FONT_FAMILY}; font-size: 36px; font-weight: bold; color: #F3F4F6;"
                 )
             else:
                 self.clock_label.setStyleSheet(
-                    "font-family: 'Segoe UI'; font-size: 36px; font-weight: bold; color: #0F172A;"
+                    f"font-family: {QSS_FONT_FAMILY}; font-size: 36px; font-weight: bold; color: #0F172A;"
                 )
 
         # Update total label style to fit the theme
         if hasattr(self, "total_label"):
             if is_dark:
                 self.total_label.setStyleSheet(
-                    "font-family: 'Segoe UI'; font-size: 14px; font-weight: bold; color: #d1d5db;"
+                    f"font-family: {QSS_FONT_FAMILY}; font-size: 14px; font-weight: bold; color: #d1d5db;"
                 )
             else:
                 self.total_label.setStyleSheet(
-                    "font-family: 'Segoe UI'; font-size: 14px; font-weight: bold; color: #0078D4;"
+                    f"font-family: {QSS_FONT_FAMILY}; font-size: 14px; font-weight: bold; color: #0078D4;"
                 )
 
         # Update debug and test button hover colors to fit the theme
@@ -2147,7 +2352,7 @@ class TrueHourApp(QMainWindow):
                 QPushButton {{
                     color: #ABABAB;
                     font-size: 9px;
-                    font-family: 'Segoe UI';
+                    font-family: {QSS_FONT_FAMILY};
                     background: none;
                     border: none;
                     padding: 0px;
@@ -2163,7 +2368,7 @@ class TrueHourApp(QMainWindow):
                 QPushButton {{
                     color: #ABABAB;
                     font-size: 9px;
-                    font-family: 'Segoe UI';
+                    font-family: {QSS_FONT_FAMILY};
                     background: none;
                     border: none;
                     padding: 0px;
@@ -2442,7 +2647,7 @@ class TrueHourApp(QMainWindow):
             path, _ = QFileDialog.getSaveFileName(
                 self,
                 "Export TXT",
-                f"truehour_{report['date']}.txt",
+                os.path.join(_default_save_dir(), f"truehour_{report['date']}.txt"),
                 "Text files (*.txt)",
             )
             if not path:
@@ -2471,7 +2676,7 @@ class TrueHourApp(QMainWindow):
                     temp_path = f.name
 
                 try:
-                    open_file(temp_path)
+                    config.open_in_browser(temp_path)
                 except Exception as e:
                     logger.error(f"Failed to open temp report in browser: {e}")
                     QMessageBox.warning(
@@ -2677,10 +2882,23 @@ class TrueHourApp(QMainWindow):
 
                 gc.collect()
 
-                # Helper to clear read-only flag on Windows
+                # Helper to safely restore user write/read/exec permissions across Windows & POSIX/macOS
+                def _make_writable(p):
+                    if sys.platform == "win32":
+                        os.chmod(p, stat.S_IWRITE)
+                    else:
+                        extra = stat.S_IRUSR | stat.S_IWUSR | (
+                            stat.S_IXUSR if os.path.isdir(p) else 0
+                        )
+                        try:
+                            cur_mode = os.stat(p).st_mode
+                            os.chmod(p, cur_mode | extra)
+                        except Exception:
+                            os.chmod(p, 0o700 if os.path.isdir(p) else 0o600)
+
                 def remove_readonly(func, path, _exc_info):
                     try:
-                        os.chmod(path, stat.S_IWRITE)
+                        _make_writable(path)
                         func(path)
                     except Exception:
                         pass
@@ -2702,14 +2920,14 @@ class TrueHourApp(QMainWindow):
                         for file in files:
                             fp = os.path.join(root, file)
                             try:
-                                os.chmod(fp, stat.S_IWRITE)
+                                _make_writable(fp)
                                 os.remove(fp)
                             except Exception:
                                 pass
                         for d in dirs:
                             dp = os.path.join(root, d)
                             try:
-                                os.chmod(dp, stat.S_IWRITE)
+                                _make_writable(dp)
                                 shutil.rmtree(dp, onerror=remove_readonly)
                             except Exception:
                                 pass
@@ -2773,7 +2991,14 @@ if __name__ == "__main__":
 
     sys.excepthook = exception_hook
 
+    if hasattr(config, "configure_ssl_cert_env"):
+        config.configure_ssl_cert_env()
+
     app = QApplication(sys.argv)
+    app.setQuitOnLastWindowClosed(False)
+    app_icon = _load_app_icon()
+    if not app_icon.isNull():
+        app.setWindowIcon(app_icon)
 
     # Force style and palette to avoid theme bleeding on systems set to Dark Mode
     app.setStyle("Fusion")
@@ -2783,6 +3008,7 @@ if __name__ == "__main__":
 
     # Check for standalone Debug Console argument first to bypass single instance lock
     if "--debug-console" in sys.argv:
+        app.setQuitOnLastWindowClosed(True)
         app.setStyleSheet(
             get_qss_style(False).replace("CHECKMARK_PATH", checkmark_path)
         )
@@ -2794,11 +3020,8 @@ if __name__ == "__main__":
 
     app.setStyleSheet(get_qss_style(False).replace("CHECKMARK_PATH", checkmark_path))
 
-    # Set default fonts globally
-    font = app.font()
-    font.setFamily(FONT_FAMILY)
-    font.setPointSize(10)
-    app.setFont(font)
+    # Set default fonts globally (pixel-sized for 72 DPI macOS / 96 DPI Windows parity)
+    app.setFont(make_font(13))
 
     # Single instance lock using QLockFile to prevent multiple running instances
     from PyQt6.QtCore import QLockFile
@@ -2820,10 +3043,7 @@ if __name__ == "__main__":
         msg.setStyleSheet(
             get_qss_style(False).replace("CHECKMARK_PATH", checkmark_path)
         )
-        msg_font = msg.font()
-        msg_font.setFamily(FONT_FAMILY)
-        msg_font.setPointSize(10)
-        msg.setFont(msg_font)
+        msg.setFont(make_font(13))
 
         msg.exec()
         sys.exit(1)

@@ -14,7 +14,7 @@ from PyQt6.QtWidgets import (
 from PyQt6.QtCore import Qt, QTimer
 
 from report import format_duration_hms, build_report_data, aggregate_history_data
-from theme import get_tag_color
+from theme import get_tag_color, QSS_FONT_FAMILY
 from dashboard_widgets import DonutChartWidget, BarChartWidget, ContributionMapWidget
 
 
@@ -99,7 +99,7 @@ class TrueHourDashboard(QDialog):
 
         title_lbl = QLabel("📊 Focus Analytics Dashboard", hdr)
         title_lbl.setStyleSheet(
-            f"font-family: 'Segoe UI'; font-size: 15px; font-weight: bold; color: {text_primary}; border: none;"
+            f"font-family: {QSS_FONT_FAMILY}; font-size: 15px; font-weight: bold; color: {text_primary}; border: none;"
         )
         hdr_layout.addWidget(title_lbl)
         hdr_layout.addStretch()
@@ -125,7 +125,7 @@ class TrueHourDashboard(QDialog):
                 border: 1px solid {border_color};
                 border-bottom: none;
                 padding: 8px 24px;
-                font-family: 'Segoe UI';
+                font-family: {QSS_FONT_FAMILY};
                 font-size: 13px;
                 font-weight: 500;
                 color: {text_secondary};
@@ -199,7 +199,7 @@ class TrueHourDashboard(QDialog):
             title_row = QHBoxLayout()
             title_lbl = QLabel(title)
             title_lbl.setStyleSheet(
-                "font-family: 'Segoe UI'; font-size: 11px; color: #64748B; font-weight: 500;"
+                f"font-family: {QSS_FONT_FAMILY}; font-size: 11px; color: #64748B; font-weight: 500;"
             )
             icon_lbl = QLabel(icon_text)
             icon_lbl.setStyleSheet("font-size: 14px;")
@@ -210,13 +210,13 @@ class TrueHourDashboard(QDialog):
         else:
             title_lbl = QLabel(title)
             title_lbl.setStyleSheet(
-                "font-family: 'Segoe UI'; font-size: 11px; color: #64748B; font-weight: 500;"
+                f"font-family: {QSS_FONT_FAMILY}; font-size: 11px; color: #64748B; font-weight: 500;"
             )
             layout.addWidget(title_lbl)
 
         val_lbl = QLabel(value_text)
         val_lbl.setStyleSheet(
-            f"font-family: 'Segoe UI'; font-size: 18px; font-weight: bold; color: {val_color};"
+            f"font-family: {QSS_FONT_FAMILY}; font-size: 18px; font-weight: bold; color: {val_color};"
         )
         layout.addWidget(val_lbl)
 
@@ -245,7 +245,7 @@ class TrueHourDashboard(QDialog):
             "No active session is currently running.", self.live_placeholder
         )
         ph_lbl.setStyleSheet(
-            f"font-family: 'Segoe UI'; font-size: 14px; font-weight: bold; color: {text_sec}; margin-top: 10px;"
+            f"font-family: {QSS_FONT_FAMILY}; font-size: 14px; font-weight: bold; color: {text_sec}; margin-top: 10px;"
         )
         ph_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
         ph_layout.addWidget(ph_lbl)
@@ -255,7 +255,7 @@ class TrueHourDashboard(QDialog):
             self.live_placeholder,
         )
         ph_sub.setStyleSheet(
-            "font-family: 'Segoe UI'; font-size: 12px; color: #94A3B8; margin-top: 4px;"
+            f"font-family: {QSS_FONT_FAMILY}; font-size: 12px; color: #94A3B8; margin-top: 4px;"
         )
         ph_sub.setAlignment(Qt.AlignmentFlag.AlignCenter)
         ph_layout.addWidget(ph_sub)
@@ -305,7 +305,7 @@ class TrueHourDashboard(QDialog):
 
         chart_lbl = QLabel("App Time Allocation", chart_card)
         chart_lbl.setStyleSheet(
-            f"font-family: 'Segoe UI'; font-size: 12px; font-weight: bold; color: {text_sec};"
+            f"font-family: {QSS_FONT_FAMILY}; font-size: 12px; font-weight: bold; color: {text_sec};"
         )
         chart_card_layout.addWidget(chart_lbl)
 
@@ -324,7 +324,7 @@ class TrueHourDashboard(QDialog):
 
         ll_title = QLabel("Focus Categories breakdown", self.live_legend_card)
         ll_title.setStyleSheet(
-            f"font-family: 'Segoe UI'; font-size: 11px; font-weight: bold; color: {text_sec}; background: transparent; border: none;"
+            f"font-family: {QSS_FONT_FAMILY}; font-size: 11px; font-weight: bold; color: {text_sec}; background: transparent; border: none;"
         )
         ll_layout.addWidget(ll_title)
 
@@ -361,7 +361,7 @@ class TrueHourDashboard(QDialog):
 
         period_lbl = QLabel("Select Analysis Range:", self.history_tab)
         period_lbl.setStyleSheet(
-            f"font-family: 'Segoe UI'; font-size: 12px; font-weight: bold; color: {text_sec};"
+            f"font-family: {QSS_FONT_FAMILY}; font-size: 12px; font-weight: bold; color: {text_sec};"
         )
         period_bar.addWidget(period_lbl)
 
@@ -422,7 +422,7 @@ class TrueHourDashboard(QDialog):
 
         ac_lbl = QLabel("App Allocation", app_card)
         ac_lbl.setStyleSheet(
-            f"font-family: 'Segoe UI'; font-size: 11px; font-weight: bold; color: {text_sec};"
+            f"font-family: {QSS_FONT_FAMILY}; font-size: 11px; font-weight: bold; color: {text_sec};"
         )
         ac_layout.addWidget(ac_lbl)
 
@@ -439,7 +439,7 @@ class TrueHourDashboard(QDialog):
 
         tc_lbl = QLabel("Productivity Hours Trend", trend_card)
         tc_lbl.setStyleSheet(
-            f"font-family: 'Segoe UI'; font-size: 11px; font-weight: bold; color: {text_sec};"
+            f"font-family: {QSS_FONT_FAMILY}; font-size: 11px; font-weight: bold; color: {text_sec};"
         )
         tc_layout.addWidget(tc_lbl)
 
@@ -459,7 +459,7 @@ class TrueHourDashboard(QDialog):
 
         hl_title = QLabel("Focus Categories Aggregation", self.hist_legend_card)
         hl_title.setStyleSheet(
-            f"font-family: 'Segoe UI'; font-size: 11px; font-weight: bold; color: {text_sec}; background: transparent; border: none;"
+            f"font-family: {QSS_FONT_FAMILY}; font-size: 11px; font-weight: bold; color: {text_sec}; background: transparent; border: none;"
         )
         hl_layout.addWidget(hl_title)
 
@@ -492,7 +492,7 @@ class TrueHourDashboard(QDialog):
 
         hm_title = QLabel("Activity History (Past 365 Days)", self.heatmap_card)
         hm_title.setStyleSheet(
-            f"font-family: 'Segoe UI'; font-size: 11px; font-weight: bold; color: {text_sec}; background: transparent; border: none;"
+            f"font-family: {QSS_FONT_FAMILY}; font-size: 11px; font-weight: bold; color: {text_sec}; background: transparent; border: none;"
         )
         hm_layout.addWidget(hm_title)
         self.hist_heatmap = ContributionMapWidget(self.heatmap_card)
@@ -520,7 +520,7 @@ class TrueHourDashboard(QDialog):
         # Title
         title_lbl = QLabel("Focus Goals Studio", self.goals_tab)
         title_lbl.setStyleSheet(
-            f"font-family: 'Outfit', 'Segoe UI'; font-size: 20px; font-weight: bold; color: {text_primary}; border: none; background: transparent;"
+            f"font-family: 'Outfit', {QSS_FONT_FAMILY}; font-size: 20px; font-weight: bold; color: {text_primary}; border: none; background: transparent;"
         )
         title_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.goals_layout.addWidget(title_lbl)
@@ -531,7 +531,7 @@ class TrueHourDashboard(QDialog):
             self.goals_tab,
         )
         sub_lbl.setStyleSheet(
-            f"font-family: 'Segoe UI'; font-size: 12px; color: {text_sec}; border: none; background: transparent; line-height: 18px;"
+            f"font-family: {QSS_FONT_FAMILY}; font-size: 12px; color: {text_sec}; border: none; background: transparent; line-height: 18px;"
         )
         sub_lbl.setWordWrap(True)
         sub_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -546,14 +546,14 @@ class TrueHourDashboard(QDialog):
         launch_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         launch_btn.setFixedHeight(40)
         launch_btn.setMinimumWidth(240)
-        launch_btn.setStyleSheet("""
-            QPushButton {
-                font-family: 'Segoe UI';
+        launch_btn.setStyleSheet(f"""
+            QPushButton {{
+                font-family: {QSS_FONT_FAMILY};
                 font-size: 13px;
                 font-weight: bold;
                 border-radius: 8px;
                 padding: 0px 24px;
-            }
+            }}
         """)
 
         def launch_web_console():
@@ -581,7 +581,7 @@ class TrueHourDashboard(QDialog):
             "Local Web Console is secure, lightweight, and offline.", self.goals_tab
         )
         status_lbl.setStyleSheet(
-            "font-family: 'Segoe UI'; font-size: 10px; color: #64748B; border: none; background: transparent;"
+            f"font-family: {QSS_FONT_FAMILY}; font-size: 10px; color: #64748B; border: none; background: transparent;"
         )
         status_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.goals_layout.addWidget(status_lbl)
@@ -693,14 +693,14 @@ class TrueHourDashboard(QDialog):
 
             lbl = QLabel(pb["project"], row_f)
             lbl.setStyleSheet(
-                f"font-family: 'Segoe UI'; font-size: 11px; font-weight: bold; color: {text_primary}; border: none; background: transparent; margin-bottom: 1px; padding: 0px;"
+                f"font-family: {QSS_FONT_FAMILY}; font-size: 11px; font-weight: bold; color: {text_primary}; border: none; background: transparent; margin-bottom: 1px; padding: 0px;"
             )
             lbl.setAlignment(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft)
             row_layout.addWidget(lbl, alignment=Qt.AlignmentFlag.AlignVCenter)
 
             pct_lbl = QLabel(f"{pb['percent']:.1f}%", row_f)
             pct_lbl.setStyleSheet(
-                "font-family: 'Segoe UI'; font-size: 11px; color: #64748B; border: none; background: transparent; margin-bottom: 1px; padding: 0px;"
+                f"font-family: {QSS_FONT_FAMILY}; font-size: 11px; color: #64748B; border: none; background: transparent; margin-bottom: 1px; padding: 0px;"
             )
             pct_lbl.setAlignment(
                 Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft
@@ -711,7 +711,7 @@ class TrueHourDashboard(QDialog):
 
             time_lbl = QLabel(pb["formatted"], row_f)
             time_lbl.setStyleSheet(
-                f"font-family: 'Segoe UI'; font-size: 11px; font-weight: 500; color: {text_primary}; border: none; background: transparent; margin-bottom: 1px; padding: 0px;"
+                f"font-family: {QSS_FONT_FAMILY}; font-size: 11px; font-weight: 500; color: {text_primary}; border: none; background: transparent; margin-bottom: 1px; padding: 0px;"
             )
             time_lbl.setAlignment(
                 Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight
@@ -839,7 +839,7 @@ class TrueHourDashboard(QDialog):
 
                 lbl = QLabel(pb["project"], row_f)
                 lbl.setStyleSheet(
-                    f"font-family: 'Segoe UI'; font-size: 11px; font-weight: bold; color: {text_primary}; border: none; background: transparent; padding: 0px;"
+                    f"font-family: {QSS_FONT_FAMILY}; font-size: 11px; font-weight: bold; color: {text_primary}; border: none; background: transparent; padding: 0px;"
                 )
                 top_layout.addWidget(lbl, alignment=Qt.AlignmentFlag.AlignVCenter)
 
@@ -851,7 +851,7 @@ class TrueHourDashboard(QDialog):
                     f"({progress_pct:.1f}% of {goal_hours:.1f}h weekly goal)", row_f
                 )
                 pct_lbl.setStyleSheet(
-                    "font-family: 'Segoe UI'; font-size: 10px; color: #64748B; border: none; background: transparent; padding: 0px;"
+                    f"font-family: {QSS_FONT_FAMILY}; font-size: 10px; color: #64748B; border: none; background: transparent; padding: 0px;"
                 )
                 top_layout.addWidget(pct_lbl, alignment=Qt.AlignmentFlag.AlignVCenter)
 
@@ -859,7 +859,7 @@ class TrueHourDashboard(QDialog):
 
                 time_lbl = QLabel(pb["formatted"], row_f)
                 time_lbl.setStyleSheet(
-                    f"font-family: 'Segoe UI'; font-size: 11px; font-weight: 500; color: {text_primary}; border: none; background: transparent; padding: 0px;"
+                    f"font-family: {QSS_FONT_FAMILY}; font-size: 11px; font-weight: 500; color: {text_primary}; border: none; background: transparent; padding: 0px;"
                 )
                 top_layout.addWidget(time_lbl, alignment=Qt.AlignmentFlag.AlignVCenter)
 
@@ -896,7 +896,7 @@ class TrueHourDashboard(QDialog):
 
                 lbl = QLabel(pb["project"], row_f)
                 lbl.setStyleSheet(
-                    f"font-family: 'Segoe UI'; font-size: 11px; font-weight: bold; color: {text_primary}; border: none; background: transparent; margin-bottom: 1px; padding: 0px;"
+                    f"font-family: {QSS_FONT_FAMILY}; font-size: 11px; font-weight: bold; color: {text_primary}; border: none; background: transparent; margin-bottom: 1px; padding: 0px;"
                 )
                 lbl.setAlignment(
                     Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft
@@ -905,7 +905,7 @@ class TrueHourDashboard(QDialog):
 
                 pct_lbl = QLabel(f"{pb['percent']:.1f}%", row_f)
                 pct_lbl.setStyleSheet(
-                    "font-family: 'Segoe UI'; font-size: 11px; color: #64748B; border: none; background: transparent; margin-bottom: 1px; padding: 0px;"
+                    f"font-family: {QSS_FONT_FAMILY}; font-size: 11px; color: #64748B; border: none; background: transparent; margin-bottom: 1px; padding: 0px;"
                 )
                 pct_lbl.setAlignment(
                     Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft
@@ -916,7 +916,7 @@ class TrueHourDashboard(QDialog):
 
                 time_lbl = QLabel(pb["formatted"], row_f)
                 time_lbl.setStyleSheet(
-                    f"font-family: 'Segoe UI'; font-size: 11px; font-weight: 500; color: {text_primary}; border: none; background: transparent; margin-bottom: 1px; padding: 0px;"
+                    f"font-family: {QSS_FONT_FAMILY}; font-size: 11px; font-weight: 500; color: {text_primary}; border: none; background: transparent; margin-bottom: 1px; padding: 0px;"
                 )
                 time_lbl.setAlignment(
                     Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight

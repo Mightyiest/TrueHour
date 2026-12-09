@@ -6,6 +6,7 @@ __pycache__/
 
 # Dependencies
 .venv/
+.venv-build/
 venv/
 env/
 .env
@@ -47,6 +48,10 @@ dist/
 build/
 *.egg-info/
 *.exe
+*.app/
+*.dmg
+*.icns
+release-artifacts/
 /skill
 build_telemetry.bat
 build_unofficial.bat

@@ -1,9 +1,81 @@
 import os
 import sys
+import ssl
 import subprocess
 import shutil
 import json
+import logging
+import webbrowser
 from pathlib import Path
+
+logger = logging.getLogger("TrueHour.Config")
+
+
+def get_resource_path(rel_path: str) -> str:
+    """Resolve read-only bundled assets across PyInstaller bundles (macOS/Windows) and source."""
+    repo_root = os.path.dirname(os.path.abspath(__file__))
+    candidates = []
+
+    if getattr(sys, "frozen", False):
+        mei_dir = getattr(sys, "_MEIPASS", None)
+        if mei_dir:
+            candidates.append(os.path.join(mei_dir, rel_path))
+        exe_dir = os.path.dirname(os.path.abspath(sys.executable))
+        if sys.platform == "darwin":
+            candidates.append(
+                os.path.normpath(os.path.join(exe_dir, "..", "Resources", rel_path))
+            )
+        candidates.append(os.path.join(exe_dir, rel_path))
+
+    candidates.append(os.path.join(repo_root, rel_path))
+
+    for candidate in candidates:
+        if os.path.exists(candidate):
+            return candidate
+    return candidates[-1]
+
+
+def get_ssl_context() -> ssl.SSLContext:
+    """Return an SSLContext backed by certifi's CA bundle when available."""
+    try:
+        import certifi
+
+        cafile = certifi.where()
+        if cafile and os.path.exists(cafile):
+            return ssl.create_default_context(cafile=cafile)
+    except Exception:
+        pass
+    return ssl.create_default_context()
+
+
+def configure_ssl_cert_env() -> None:
+    """Point ssl/requests/httplib2 env vars at certifi's CA bundle if not already configured."""
+    try:
+        import certifi
+
+        cafile = certifi.where()
+        if cafile and os.path.exists(cafile):
+            os.environ.setdefault("SSL_CERT_FILE", cafile)
+            os.environ.setdefault("REQUESTS_CA_BUNDLE", cafile)
+            os.environ.setdefault("HTTPLIB2_CA_CERTS", cafile)
+    except Exception:
+        pass
+
+
+def open_in_browser(path_or_url: str) -> bool:
+    """Open an HTTP(S)/file URL or local file path in the default web browser."""
+    if not path_or_url:
+        return False
+    try:
+        lower = path_or_url.lower()
+        if lower.startswith(("http://", "https://", "file://")):
+            url = path_or_url
+        else:
+            url = Path(os.path.abspath(path_or_url)).as_uri()
+        return bool(webbrowser.open(url))
+    except Exception as e:
+        logger.warning("Failed to open browser for %s: %s", path_or_url, e)
+        return False
 
 
 class DynamicPath(os.PathLike):
@@ -42,10 +114,43 @@ class DynamicPath(os.PathLike):
         return other + str(self)
 
 
+def _dir_has_entries(path: Path) -> bool:
+    try:
+        return path.is_dir() and any(path.iterdir())
+    except Exception:
+        return False
+
+
 def get_app_data_root() -> str:
-    base_env = os.environ.get("LOCALAPPDATA")
-    base = Path(base_env) if base_env else Path.home()
-    new_path = base / "TrueHour"
+    override_env = os.environ.get("TRUEHOUR_DATA_DIR")
+    if override_env:
+        new_path = Path(os.path.expanduser(override_env))
+        new_path.mkdir(parents=True, exist_ok=True)
+        return str(new_path)
+
+    home = Path(os.path.expanduser("~"))
+
+    if sys.platform == "win32":
+        base_env = os.environ.get("LOCALAPPDATA")
+        base = Path(base_env) if base_env else home
+        new_path = base / "TrueHour"
+    elif sys.platform == "darwin":
+        mac_path = home / "Library" / "Application Support" / "TrueHour"
+        legacy_home_path = home / "TrueHour"
+        if not mac_path.exists() and _dir_has_entries(legacy_home_path):
+            new_path = legacy_home_path
+        else:
+            new_path = mac_path
+    else:
+        xdg_env = os.environ.get("XDG_DATA_HOME")
+        xdg_base = Path(os.path.expanduser(xdg_env)) if xdg_env else (home / ".local" / "share")
+        posix_path = xdg_base / "TrueHour"
+        legacy_home_path = home / "TrueHour"
+        if not posix_path.exists() and _dir_has_entries(legacy_home_path):
+            new_path = legacy_home_path
+        else:
+            new_path = posix_path
+
     new_path.mkdir(parents=True, exist_ok=True)
     return str(new_path)
 
@@ -158,14 +263,22 @@ def get_app_data_dir() -> str:
     return _cached_app_data_dir
 
 
-def open_file(path: str) -> None:
+def open_file(path: str) -> bool:
     """Open a file or folder using the default system handler in a cross-platform manner."""
     if sys.platform == "win32":
         os.startfile(path)
+        return True
     elif sys.platform == "darwin":
-        subprocess.Popen(["open", path])
+        target = (
+            path
+            if path.lower().startswith(("http://", "https://", "file://"))
+            else os.path.abspath(path)
+        )
+        subprocess.Popen(["open", "--", target])
+        return True
     else:
         subprocess.Popen(["xdg-open", path])
+        return True
 
 
 def send_to_trash(path: str) -> bool:
@@ -214,19 +327,25 @@ def send_to_trash(path: str) -> bool:
 
     elif sys.platform == "darwin":
         try:
+            from Foundation import NSFileManager, NSURL
+
             abs_path = os.path.abspath(path)
-            # Use AppleScript to delete (move to Trash) a POSIX file
-            cmd = [
-                "osascript",
-                "-e",
-                f'tell app "Finder" to delete (POSIX file "{abs_path}")',
-            ]
-            subprocess.run(
-                cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
-            )
-            return True
+            url = NSURL.fileURLWithPath_(abs_path)
+            fm = NSFileManager.defaultManager()
+            result = fm.trashItemAtURL_resultingItemURL_error_(url, None, None)
+            if isinstance(result, tuple):
+                success = bool(result[0])
+                error = result[2] if len(result) > 2 else None
+            else:
+                success = bool(result)
+                error = None
+            if success:
+                return True
+            logger.warning("macOS Trash failed for %s: %s", abs_path, error)
+            return False
         except Exception as e:
-            print(f"[TrueHour] macOS Trash failed: {e}")
+            logger.warning("macOS Trash failed for %s: %s", path, e)
+            return False
 
     # Cross-platform fallback
     elif sys.platform.startswith("linux"):

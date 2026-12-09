@@ -16,6 +16,7 @@ from PyQt6.QtGui import (
     QPalette,
 )
 import math
+from theme import make_font
 
 
 class DonutChartWidget(QWidget):
@@ -106,7 +107,7 @@ class DonutChartWidget(QWidget):
 
             # Center label
             painter.setPen(QColor("#94A3B8"))
-            painter.setFont(QFont("Segoe UI", 10, QFont.Weight.Bold))
+            painter.setFont(make_font(13, QFont.Weight.Bold))
             painter.drawText(
                 QRectF(cx - 70, cy - 20, 140, 40),
                 Qt.AlignmentFlag.AlignCenter,
@@ -147,7 +148,7 @@ class DonutChartWidget(QWidget):
         palette = self.palette() if not win else win.palette()
 
         painter.setPen(palette.color(QPalette.ColorRole.Text))
-        painter.setFont(QFont("Segoe UI", 14, QFont.Weight.Bold))
+        painter.setFont(make_font(19, QFont.Weight.Bold))
 
         # Format total time
         total_m = self.total_seconds // 60
@@ -170,7 +171,7 @@ class DonutChartWidget(QWidget):
             else ("#9CA3AF" if is_dark else "#64748B")
         )
         painter.setPen(QColor(text_sec_hex))
-        painter.setFont(QFont("Segoe UI", 9, QFont.Weight.Medium))
+        painter.setFont(make_font(12, QFont.Weight.Medium))
         painter.drawText(
             QRectF(cx - r_inner, cy + 4, 2.0 * r_inner, 15),
             Qt.AlignmentFlag.AlignCenter,
@@ -194,7 +195,7 @@ class DonutChartWidget(QWidget):
             tooltip_txt = f"{s['name']}\n{duration_str} ({pct:.1f}%)"
 
             # Custom drawn tooltip box
-            painter.setFont(QFont("Segoe UI", 9, QFont.Weight.Bold))
+            painter.setFont(make_font(12, QFont.Weight.Bold))
             fm = painter.fontMetrics()
             lines = tooltip_txt.split("\n")
             tw = max(fm.horizontalAdvance(line) for line in lines) + 20
@@ -323,7 +324,7 @@ class BarChartWidget(QWidget):
         if not self.data or chart_w <= 0 or chart_h <= 0:
             # Draw placeholder message
             painter.setPen(QColor("#94A3B8"))
-            painter.setFont(QFont("Segoe UI", 10))
+            painter.setFont(make_font(13))
             painter.drawText(
                 self.rect(), Qt.AlignmentFlag.AlignCenter, "No tracked hours history."
             )
@@ -347,7 +348,7 @@ class BarChartWidget(QWidget):
         theme_style = getattr(win, "theme_style", "modern-dark" if is_dark else "light")
         self.palette() if not win else win.palette()
         grid_lines = 4
-        painter.setFont(QFont("Segoe UI", 8))
+        painter.setFont(make_font(11))
         for i in range(grid_lines + 1):
             val = (y_max / grid_lines) * i
             gy = h - padding_bottom - (val / y_max * chart_h)
@@ -464,7 +465,7 @@ class BarChartWidget(QWidget):
                 else ("#9CA3AF" if is_dark else "#64748B")
             )
             painter.setPen(QColor(text_sec_hex))
-            painter.setFont(QFont("Segoe UI", 8))
+            painter.setFont(make_font(11))
             x_lbl_rect = QRectF(
                 padding_left + (idx * bar_outer_width),
                 h - padding_bottom + 4,
@@ -508,7 +509,7 @@ class BarChartWidget(QWidget):
 
             tooltip_txt = f"{d['label']}\n{duration_str}"
 
-            painter.setFont(QFont("Segoe UI", 9, QFont.Weight.Bold))
+            painter.setFont(make_font(12, QFont.Weight.Bold))
             fm = painter.fontMetrics()
             lines = tooltip_txt.split("\n")
             tw = max(fm.horizontalAdvance(line) for line in lines) + 20
@@ -718,7 +719,7 @@ class ContributionMapWidget(QWidget):
                 months_labels.append((col, name))
                 last_col = col
 
-        painter.setFont(QFont("Segoe UI", 8))
+        painter.setFont(make_font(11))
         text_sec_hex = (
             "#A3A3A3"
             if theme_style == "modern-dark"
@@ -814,7 +815,7 @@ class ContributionMapWidget(QWidget):
             else:
                 tooltip_txt = f"No tracked time on {date_str}"
 
-            painter.setFont(QFont("Segoe UI", 9, QFont.Weight.Bold))
+            painter.setFont(make_font(12, QFont.Weight.Bold))
             fm = painter.fontMetrics()
             tw = fm.horizontalAdvance(tooltip_txt) + 20
             th = fm.height() + 12

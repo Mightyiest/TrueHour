@@ -1,4 +1,5 @@
 from PyQt6.QtWidgets import (
+    QApplication,
     QDialog,
     QVBoxLayout,
     QLabel,
@@ -7,7 +8,7 @@ from PyQt6.QtWidgets import (
     QHBoxLayout,
 )
 from PyQt6.QtCore import Qt, QTimer
-from theme import get_qss_style, get_dark_palette, get_light_palette
+from theme import get_qss_style, get_dark_palette, get_light_palette, QSS_FONT_FAMILY
 
 
 class LoadingDialog(QDialog):
@@ -55,7 +56,15 @@ class LoadingDialog(QDialog):
         is_dark_bool = self.theme_style in ["modern-dark", "classic-dark"]
 
         # Styling Setup
-        self.setStyleSheet(get_qss_style(self.theme_style))
+        self.setObjectName("LoadingDialog")
+        if self.theme_style == "classic-dark":
+            border_hex = "#333333"
+        elif self.theme_style == "modern-dark":
+            border_hex = "#2A2A35"
+        else:
+            border_hex = "#CBD5E1"
+        border_qss = f"\nQDialog#LoadingDialog {{ border: 1px solid {border_hex}; border-radius: 8px; }}\n"
+        self.setStyleSheet(get_qss_style(self.theme_style) + border_qss)
         self.setPalette(
             get_dark_palette(self.theme_style) if is_dark_bool else get_light_palette()
         )
@@ -79,7 +88,7 @@ class LoadingDialog(QDialog):
         self.label = QLabel(message, self)
         self.label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.label.setStyleSheet(
-            "font-family: 'Segoe UI'; font-size: 13px; font-weight: 600; border: none;"
+            f"font-family: {QSS_FONT_FAMILY}; font-size: 13px; font-weight: 600; border: none;"
         )
         layout.addWidget(self.label)
 
@@ -144,6 +153,21 @@ class LoadingDialog(QDialog):
 
     def showEvent(self, event):
         super().showEvent(event)
+        parent = self.parentWidget()
+        primary = QApplication.primaryScreen()
+        avail = primary.availableGeometry() if primary else None
+        if parent is not None and parent.isVisible():
+            center = parent.frameGeometry().center()
+            x = center.x() - self.width() // 2
+            y = center.y() - self.height() // 2
+            if avail is not None:
+                x = max(avail.x(), min(x, avail.x() + avail.width() - self.width()))
+                y = max(avail.y(), min(y, avail.y() + avail.height() - self.height()))
+            self.move(x, y)
+        elif avail is not None:
+            x = avail.x() + (avail.width() - self.width()) // 2
+            y = avail.y() + (avail.height() - self.height()) // 2
+            self.move(x, y)
         if self.worker and not self.worker.isRunning():
             self._start_timer.start(300)
 

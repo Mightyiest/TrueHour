@@ -4,13 +4,16 @@ Provides tamper-resistant time tracking using monotonic clocks,
 network time verification, and cryptographic hash chaining.
 """
 
+import ctypes
 import time
 import hashlib
 import json
 import os
+import sys
 import threading
 import logging
 from datetime import datetime, timezone
+import config
 from config import get_app_data_dir, DynamicPath
 
 # Configure logging for security events
@@ -22,6 +25,86 @@ if not logger.handlers:
         logging.Formatter("%(asctime)s - %(name)s - %(levelname)s - %(message)s")
     )
     logger.addHandler(handler)
+
+
+class _MachTimebaseInfo(ctypes.Structure):
+    _fields_ = [("numer", ctypes.c_uint32), ("denom", ctypes.c_uint32)]
+
+
+_DARWIN_CLOCK_LOCK = threading.Lock()
+_DARWIN_CLOCK_INITIALIZED = False
+_DARWIN_MACH_CONTINUOUS_TIME = None
+_DARWIN_TIMEBASE_NUMER = 1
+_DARWIN_TIMEBASE_DENOM = 1
+
+
+def _init_darwin_continuous_clock():
+    """Initialize macOS mach_continuous_time() (sleep-inclusive monotonic clock) once."""
+    global _DARWIN_CLOCK_INITIALIZED
+    global _DARWIN_MACH_CONTINUOUS_TIME
+    global _DARWIN_TIMEBASE_NUMER
+    global _DARWIN_TIMEBASE_DENOM
+
+    if _DARWIN_CLOCK_INITIALIZED:
+        return
+    with _DARWIN_CLOCK_LOCK:
+        if _DARWIN_CLOCK_INITIALIZED:
+            return
+        try:
+            lib = ctypes.CDLL("/usr/lib/libSystem.B.dylib")
+            timebase_fn = lib.mach_timebase_info
+            timebase_fn.argtypes = [ctypes.POINTER(_MachTimebaseInfo)]
+            timebase_fn.restype = ctypes.c_int
+
+            cont_fn = lib.mach_continuous_time
+            cont_fn.argtypes = []
+            cont_fn.restype = ctypes.c_uint64
+
+            info = _MachTimebaseInfo()
+            if timebase_fn(ctypes.byref(info)) == 0 and info.denom != 0:
+                _DARWIN_TIMEBASE_NUMER = int(info.numer)
+                _DARWIN_TIMEBASE_DENOM = int(info.denom)
+                _DARWIN_MACH_CONTINUOUS_TIME = cont_fn
+        except Exception as e:
+            logger.debug(f"mach_continuous_time unavailable on macOS; falling back to time.monotonic: {e}")
+            _DARWIN_MACH_CONTINUOUS_TIME = None
+        finally:
+            _DARWIN_CLOCK_INITIALIZED = True
+
+
+def _get_monotonic_time() -> float:
+    """
+    Return monotonic seconds.
+    On macOS, uses mach_continuous_time() (which continues ticking during system sleep,
+    matching Windows GetTickCount64 semantics) with safe fallback to time.monotonic().
+    """
+    if sys.platform == "darwin":
+        if not _DARWIN_CLOCK_INITIALIZED:
+            _init_darwin_continuous_clock()
+        if _DARWIN_MACH_CONTINUOUS_TIME is not None:
+            try:
+                ticks = int(_DARWIN_MACH_CONTINUOUS_TIME())
+                return (ticks * _DARWIN_TIMEBASE_NUMER) / (
+                    _DARWIN_TIMEBASE_DENOM * 1_000_000_000.0
+                )
+            except Exception:
+                pass
+    return time.monotonic()
+
+
+def _get_ssl_context():
+    """Obtain an SSLContext configured with certifi CA roots (via config.get_ssl_context)."""
+    import ssl
+
+    getter = getattr(config, "get_ssl_context", None)
+    if callable(getter):
+        return getter()
+    try:
+        import certifi
+
+        return ssl.create_default_context(cafile=certifi.where())
+    except Exception:
+        return ssl.create_default_context()
 
 # Network time API endpoints (fallback chain)
 NTP_SOURCES = [
@@ -134,6 +217,8 @@ class TimeTamperDetector:
         self.chain_data = []
         self.last_historic_hash = "GENESIS"
         self._appended_count = 0
+        self._pending_wake_gap = 0.0
+        self._wake_verify_in_progress = False
         self._load_chain()
         self.last_trust_recovery = time.time()
 
@@ -219,8 +304,8 @@ class TimeTamperDetector:
         import ssl
         from email.utils import parsedate_to_datetime
 
-        # Create SSL context with certificate verification enabled
-        ssl_context = ssl.create_default_context()
+        # Create SSL context with certificate verification enabled (using certifi on macOS)
+        ssl_context = _get_ssl_context()
 
         for url in NTP_SOURCES:
             try:
@@ -306,10 +391,12 @@ class TimeTamperDetector:
     def start_session(self):
         """Initialize session with time integrity checks."""
         with self._lock:
-            self.monotonic_start = time.monotonic()
+            self.monotonic_start = _get_monotonic_time()
             self.system_start = time.time()
             self.last_monotonic = self.monotonic_start
             self.last_system = self.system_start
+            self._pending_wake_gap = 0.0
+            self._wake_verify_in_progress = False
 
             # Perform initial network sync (non-blocking)
             def sync_thread():
@@ -369,14 +456,54 @@ class TimeTamperDetector:
 
         return entry_hash
 
+    def _schedule_wake_rebase(self, sleep_gap: float, baseline_offset: float):
+        """
+        Asynchronously verify an unverified forward jump (e.g. macOS wake before Wi-Fi reconnects)
+        without holding self._lock, and rebase system_start once if confirmed against network time.
+        """
+        with self._lock:
+            self._pending_wake_gap += sleep_gap
+            if self._wake_verify_in_progress:
+                return
+            self._wake_verify_in_progress = True
+
+        def _retry_verify():
+            try:
+                time.sleep(4.0)
+                net_offset = self.get_network_time(timeout=2.0)
+                with self._lock:
+                    if (
+                        net_offset is not None
+                        and abs(net_offset - baseline_offset) <= DRIFT_THRESHOLD
+                        and self._pending_wake_gap > 0.0
+                        and self.system_start is not None
+                    ):
+                        self.system_start += self._pending_wake_gap
+                        self._pending_wake_gap = 0.0
+                        self.network_time_offset = net_offset
+                        self.last_network_sync = time.time()
+            except Exception as e:
+                logger.debug(f"Async wake rebase check failed: {e}")
+            finally:
+                with self._lock:
+                    self._wake_verify_in_progress = False
+
+        threading.Thread(target=_retry_verify, daemon=True).start()
+
     def validate_and_record(self, app_name, duration_seconds):
         """
         Validate time integrity and record a tracking entry.
         Returns dict with duration and integrity status.
         """
+        # Phase 1: Snapshot clocks and detect tick-to-tick jumps under lock
         with self._lock:
-            current_monotonic = time.monotonic()
+            current_monotonic = _get_monotonic_time()
             current_system = time.time()
+
+            if self.monotonic_start is None:
+                self.monotonic_start = current_monotonic
+            if self.system_start is None:
+                self.system_start = current_system
 
             # Initialize tick tracking if not already set
             if self.last_monotonic is None:
@@ -387,31 +514,40 @@ class TimeTamperDetector:
             # Tick-to-tick check: Monotonic and system clocks should advance by the same amount between polls
             monotonic_tick_elapsed = current_monotonic - self.last_monotonic
             system_tick_elapsed = current_system - self.last_system
+            self.last_monotonic = current_monotonic
+            self.last_system = current_system
 
-            # If system clock jumped ahead of monotonic clock, verify before adjusting base system start time
-            if system_tick_elapsed - monotonic_tick_elapsed > 5:
-                # Potential forward clock manipulation or OS suspend.
-                # Only adjust system_start if verified against network time.
+            sleep_time = system_tick_elapsed - monotonic_tick_elapsed
+            needs_network_verify = sleep_time > DRIFT_THRESHOLD
+            baseline_offset = self.network_time_offset
+
+        # Phase 2: Perform any network verification strictly OUTSIDE self._lock to avoid blocking UI/tracker
+        net_offset = None
+        if needs_network_verify:
+            try:
+                net_offset = self.get_network_time(timeout=1.0)
+            except Exception:
                 net_offset = None
-                try:
-                    net_offset = self.get_network_time(timeout=1.0)
-                except Exception:
-                    pass
 
+        # Phase 3: Re-acquire lock to apply verified rebase, compute discrepancy, and record chain entry
+        with self._lock:
+            if needs_network_verify:
                 # If network time confirms the clock aligns with network time (within DRIFT_THRESHOLD),
-                # this was a legitimate system suspend/wake.
-                if net_offset is not None and abs(net_offset - self.network_time_offset) <= DRIFT_THRESHOLD:
-                    sleep_time = system_tick_elapsed - monotonic_tick_elapsed
-                    self.system_start += sleep_time
+                # this was a legitimate system suspend/wake — rebase system_start cleanly once.
+                if (
+                    net_offset is not None
+                    and abs(net_offset - baseline_offset) <= DRIFT_THRESHOLD
+                ):
+                    self.system_start += sleep_time + self._pending_wake_gap
+                    self._pending_wake_gap = 0.0
                     self.network_time_offset = net_offset
                     self.last_network_sync = time.time()
                 else:
                     logger.warning(
                         f"Unverified forward clock jump detected: system={system_tick_elapsed:.1f}s, mono={monotonic_tick_elapsed:.1f}s"
                     )
-
-            self.last_monotonic = current_monotonic
-            self.last_system = current_system
+                    if net_offset is None:
+                        self._schedule_wake_rebase(sleep_time, baseline_offset)
 
             # Calculate expected vs actual durations
             expected_monotonic_elapsed = current_monotonic - self.monotonic_start
@@ -503,7 +639,7 @@ class TimeTamperDetector:
             self._add_to_chain(
                 "SESSION_END",
                 {
-                    "monotonic_end": time.monotonic(),
+                    "monotonic_end": _get_monotonic_time(),
                     "system_end": time.time(),
                     "final_trust_score": self.trust_score,
                     "total_tamper_events": len(self.tamper_events),

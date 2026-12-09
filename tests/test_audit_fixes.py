@@ -3,6 +3,7 @@ Unit tests verifying comprehensive fixes for issues diagnosed in codebase_audit_
 """
 
 import os
+import sys
 import json
 import time
 import tempfile
@@ -120,6 +121,7 @@ class TestAuditFixes(unittest.TestCase):
                 break
         self.assertEqual(matched_tag_true, "Development")
 
+    @unittest.skipUnless(sys.platform == "win32", "Windows-only win32gui test")
     def test_appinfo_access_denied_never_returns_window_title(self):
         """H10: On psutil.AccessDenied, get_foreground_app_info never leaks window title"""
         import psutil
@@ -353,7 +355,7 @@ class TestAuditFixes(unittest.TestCase):
         from crypto import _get_secure_key, _encrypt_string, _decrypt_string
         from core.backup_manager import _sanitize_settings_for_backup, _restore_settings_from_backup
 
-        orig_comp = os.environ.get("COMPUTERNAME", "")
+        orig_comp = os.environ.get("COMPUTERNAME")
         try:
             # Machine A (COMPUTERNAME = 'PC_ALPHA')
             os.environ["COMPUTERNAME"] = "PC_ALPHA"
@@ -381,7 +383,10 @@ class TestAuditFixes(unittest.TestCase):
             # Plaintext field is populated with decrypted value for app settings
             self.assertEqual(restored.get("bank_account", ""), plain_acc)
         finally:
-            os.environ["COMPUTERNAME"] = orig_comp
+            if orig_comp is None:
+                os.environ.pop("COMPUTERNAME", None)
+            else:
+                os.environ["COMPUTERNAME"] = orig_comp
 
     def test_c4_settings_dialog_cleanup_workers_on_accept(self):
         """C4: SettingsDialog cleans up workers on accept()"""

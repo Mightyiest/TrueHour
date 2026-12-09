@@ -10,6 +10,7 @@ from urllib.parse import urlparse
 from PyQt6.QtWidgets import QLabel, QGraphicsOpacityEffect, QMessageBox
 from PyQt6.QtCore import Qt, QTimer, QPropertyAnimation, QEasingCurve
 from PyQt6.QtGui import QMouseEvent
+from theme import QSS_FONT_FAMILY
 
 # GitHub releases page for TrueHour
 GITHUB_RELEASES_URL = "https://github.com/Mightyiest/TrueHour/releases"
@@ -258,35 +259,35 @@ class FadingVersionLabel(QLabel):
     def _apply_base_style(self):
         color = "#888" if self._is_dark else "#ABABAB"
         self.setStyleSheet(
-            f"font-family: 'Segoe UI'; font-size: 9px; color: {color}; "
+            f"font-family: {QSS_FONT_FAMILY}; font-size: 9px; color: {color}; "
             f"background: transparent; border: none;"
         )
 
     def _apply_update_style(self):
         color = "#d1d5db" if self._is_dark else "#0078D4"
         self.setStyleSheet(
-            f"font-family: 'Segoe UI'; font-size: 9px; font-weight: bold; "
+            f"font-family: {QSS_FONT_FAMILY}; font-size: 9px; font-weight: bold; "
             f"color: {color}; background: transparent; border: none;"
         )
 
     def _apply_sync_style(self):
         color = "#60A5FA" if self._is_dark else "#0078D4"
         self.setStyleSheet(
-            f"font-family: 'Segoe UI'; font-size: 9px; font-weight: 600; "
+            f"font-family: {QSS_FONT_FAMILY}; font-size: 9px; font-weight: 600; "
             f"color: {color}; background: transparent; border: none;"
         )
 
     def _apply_success_style(self):
         color = "#10B981" if self._is_dark else "#059669"
         self.setStyleSheet(
-            f"font-family: 'Segoe UI'; font-size: 9px; font-weight: bold; "
+            f"font-family: {QSS_FONT_FAMILY}; font-size: 9px; font-weight: bold; "
             f"color: {color}; background: transparent; border: none;"
         )
 
     def _apply_error_style(self):
         color = "#EF4444" if self._is_dark else "#DC2626"
         self.setStyleSheet(
-            f"font-family: 'Segoe UI'; font-size: 9px; font-weight: bold; "
+            f"font-family: {QSS_FONT_FAMILY}; font-size: 9px; font-weight: bold; "
             f"color: {color}; background: transparent; border: none;"
         )
 

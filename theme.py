@@ -4,10 +4,11 @@ Houses colors, global stylesheets, palette configurations, and SVG paint utiliti
 """
 
 import os
+import sys
 import math
 from functools import lru_cache
 from PyQt6.QtCore import Qt, QSize, QPointF, QRectF
-from PyQt6.QtGui import QColor, QPalette, QIcon, QPixmap, QPainter, QPen, QPainterPath
+from PyQt6.QtGui import QColor, QPalette, QIcon, QPixmap, QPainter, QPen, QPainterPath, QFont
 
 # ── Design Tokens & Color Palettes ───────────────────────────────────
 BG_WHITE = "#FFFFFF"
@@ -24,7 +25,33 @@ TEXT_PRIMARY = "#0F172A"
 TEXT_SECONDARY = "#475569"
 TEXT_DISABLED = "#94A3B8"
 BORDER = "#E2E8F0"
-FONT_FAMILY = "Segoe UI"
+
+if sys.platform == "darwin":
+    FONT_FAMILY = "SF Pro Text, Helvetica Neue, Arial"
+    MONO_FONT_FAMILY = "Menlo, Monaco, Courier New"
+else:
+    FONT_FAMILY = "Segoe UI, Arial"
+    MONO_FONT_FAMILY = "Consolas, Courier New"
+
+QSS_FONT_FAMILY = ", ".join(f"'{f.strip()}'" for f in FONT_FAMILY.split(","))
+QSS_MONO_FONT_FAMILY = ", ".join(f"'{f.strip()}'" for f in MONO_FONT_FAMILY.split(","))
+
+
+def make_font(pixel_size: int = 13, weight=None, mono: bool = False) -> QFont:
+    """Create a cross-platform QFont with consistent pixel sizing across macOS (72 DPI) and Windows (96 DPI)."""
+    families = [
+        f.strip()
+        for f in (MONO_FONT_FAMILY if mono else FONT_FAMILY).split(",")
+        if f.strip()
+    ]
+    if sys.platform == "darwin" and not mono:
+        families = [".AppleSystemUIFont"] + families
+    font = QFont()
+    font.setFamilies(families)
+    font.setPixelSize(pixel_size)
+    if weight is not None:
+        font.setWeight(weight)
+    return font
 
 PROJECT_COLORS = {
     "Development": "#4F46E5",  # Indigo
@@ -409,7 +436,8 @@ def ensure_checkmark_icon(theme_style_or_is_dark=False) -> str:
         from PyQt6.QtGui import QPixmap, QPainter, QColor, QPen
         from PyQt6.QtCore import Qt
 
-        pixmap = QPixmap(16, 16)
+        pixmap = QPixmap(32, 32)
+        pixmap.setDevicePixelRatio(2.0)
         pixmap.fill(Qt.GlobalColor.transparent)
 
         painter = QPainter(pixmap)
@@ -448,7 +476,9 @@ def ensure_checkmark_icon(theme_style_or_is_dark=False) -> str:
 # ── Icon Painters ──────────────────────────────────────────────────
 @lru_cache(maxsize=128)
 def _get_svg_icon_cached(svg_bytes: bytes, width: int, height: int, color_hex: str) -> QIcon:
-    pixmap = QPixmap(width, height)
+    dpr = 2
+    pixmap = QPixmap(width * dpr, height * dpr)
+    pixmap.setDevicePixelRatio(float(dpr))
     pixmap.fill(Qt.GlobalColor.transparent)
     painter = QPainter(pixmap)
     painter.setRenderHint(QPainter.RenderHint.Antialiasing)
@@ -457,10 +487,10 @@ def _get_svg_icon_cached(svg_bytes: bytes, width: int, height: int, color_hex: s
         from PyQt6.QtCore import QByteArray
 
         renderer = QSvgRenderer(QByteArray(svg_bytes))
-        renderer.render(painter, QRectF(pixmap.rect()))
+        renderer.render(painter, QRectF(0.0, 0.0, float(width), float(height)))
     except Exception:
         painter.setPen(QPen(QColor(color_hex or "#0078D4"), 2))
-        painter.drawEllipse(2, 2, 16, 16)
+        painter.drawEllipse(2, 2, max(4, width - 4), max(4, height - 4))
     painter.end()
     return QIcon(pixmap)
 
@@ -484,10 +514,14 @@ def get_svg_icon(svg_content, size=QSize(20, 20), color_hex=None) -> QIcon:
 
 
 def create_minimalist_icon(icon_type, color_hex, size=16) -> QIcon:
-    pixmap = QPixmap(size, size)
+    dpr = 2
+    pixmap = QPixmap(size * dpr, size * dpr)
+    pixmap.setDevicePixelRatio(float(dpr))
     pixmap.fill(Qt.GlobalColor.transparent)
     painter = QPainter(pixmap)
     painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+    if size != 16:
+        painter.scale(size / 16.0, size / 16.0)
     pen = QPen(QColor(color_hex))
     pen.setWidthF(1.5)
     pen.setCapStyle(Qt.PenCapStyle.RoundCap)
@@ -641,7 +675,7 @@ QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal {{
     width: 0px;
 }}
 QPushButton {{
-    font-family: '{FONT_FAMILY}';
+    font-family: {QSS_FONT_FAMILY};
     font-size: 13px;
 }}
 QPushButton#AccentButton {{
@@ -713,7 +747,7 @@ QLineEdit {{
     border-radius: 6px;
     padding: 4px 8px;
     color: {text_primary};
-    font-family: '{FONT_FAMILY}';
+    font-family: {QSS_FONT_FAMILY};
     font-size: 13px;
 }}
 QLineEdit:focus {{
@@ -725,7 +759,7 @@ QComboBox {{
     border-radius: 6px;
     padding: 4px 8px;
     color: {text_primary};
-    font-family: '{FONT_FAMILY}';
+    font-family: {QSS_FONT_FAMILY};
     font-size: 13px;
 }}
 QComboBox:focus {{
@@ -747,7 +781,7 @@ QTabBar::tab {{
     background-color: {bg_window};
     color: {text_secondary};
     padding: 6px 16px;
-    font-family: '{FONT_FAMILY}';
+    font-family: {QSS_FONT_FAMILY};
     font-size: 13px;
     border-top-left-radius: 6px;
     border-top-right-radius: 6px;
@@ -767,7 +801,7 @@ QTableWidget {{
     color: {text_primary};
     border: 1px solid {border_color};
     gridline-color: {bg_window};
-    font-family: '{FONT_FAMILY}';
+    font-family: {QSS_FONT_FAMILY};
     font-size: 13px;
 }}
 QTableWidget::item {{
@@ -783,7 +817,7 @@ QHeaderView::section {{
     color: {text_secondary};
     padding: 6px;
     border: 1px solid {border_color};
-    font-family: '{FONT_FAMILY}';
+    font-family: {QSS_FONT_FAMILY};
     font-size: 12px;
     font-weight: bold;
 }}
@@ -793,7 +827,7 @@ QTableCornerButton::section {{
 }}
 QCheckBox {{
     color: {text_primary};
-    font-family: '{FONT_FAMILY}';
+    font-family: {QSS_FONT_FAMILY};
     font-size: 13px;
 }}
 QCheckBox::indicator {{
@@ -810,7 +844,7 @@ QCheckBox::indicator:hover {{
 QCheckBox::indicator:checked {{
     border-color: {accent};
     background-color: {accent};
-    image: url(CHECKMARK_PATH);
+    image: url("CHECKMARK_PATH");
 }}
 QCheckBox::indicator:checked:hover {{
     border-color: {accent_hover};
@@ -821,7 +855,7 @@ QCheckBox::indicator:disabled {{
     background-color: {bg_window};
 }}
 QGroupBox {{
-    font-family: '{FONT_FAMILY}';
+    font-family: {QSS_FONT_FAMILY};
     font-weight: bold;
     font-size: 12px;
     color: {text_secondary};

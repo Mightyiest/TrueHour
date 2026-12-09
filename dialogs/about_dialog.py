@@ -4,7 +4,9 @@ Displays application version, build metadata, GitHub links, and terms.
 """
 
 import os
+import sys
 import webbrowser
+from pathlib import Path
 from PyQt6.QtCore import Qt, QSize
 from PyQt6.QtWidgets import (
     QDialog,
@@ -13,11 +15,13 @@ from PyQt6.QtWidgets import (
     QLabel,
     QFrame,
     QPushButton,
+    QMessageBox,
 )
 
+import config
 from version import INFO
 from assets import GITHUB_SVG
-from theme import get_svg_icon, apply_dialog_theme, get_theme_colors
+from theme import get_svg_icon, apply_dialog_theme, get_theme_colors, QSS_FONT_FAMILY
 from widgets.ui_utils import center_window
 
 
@@ -41,14 +45,14 @@ class AboutDialog(QDialog):
 
         title = QLabel("TrueHour", self)
         title.setStyleSheet(
-            f"font-family: 'Segoe UI'; font-size: 22px; font-weight: bold; color: {colors['text_primary']};"
+            f"font-family: {QSS_FONT_FAMILY}; font-size: 22px; font-weight: bold; color: {colors['text_primary']};"
         )
         title.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(title)
 
         desc = QLabel("Automated Time Tracker & Productivity Assistant", self)
         desc.setStyleSheet(
-            f"font-family: 'Segoe UI'; font-size: 11px; color: {colors['text_secondary']}; font-weight: 500;"
+            f"font-family: {QSS_FONT_FAMILY}; font-size: 11px; color: {colors['text_secondary']}; font-weight: 500;"
         )
         desc.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(desc)
@@ -66,7 +70,7 @@ class AboutDialog(QDialog):
 
         ver_lbl = QLabel(f"Version: {INFO.version}", self)
         ver_lbl.setStyleSheet(
-            f"font-family: 'Segoe UI'; font-size: 12px; color: {colors['text_primary']};"
+            f"font-family: {QSS_FONT_FAMILY}; font-size: 12px; color: {colors['text_primary']};"
         )
         ver_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
         details_layout.addWidget(ver_lbl)
@@ -75,7 +79,7 @@ class AboutDialog(QDialog):
             f"Build: {INFO.build_number} ({INFO.build_date})", self
         )
         build_lbl.setStyleSheet(
-            f"font-family: 'Segoe UI'; font-size: 12px; color: {colors['text_secondary']};"
+            f"font-family: {QSS_FONT_FAMILY}; font-size: 12px; color: {colors['text_secondary']};"
         )
         build_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
         details_layout.addWidget(build_lbl)
@@ -125,13 +129,22 @@ class AboutDialog(QDialog):
         """)
 
         def open_legal():
-            if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"):
-                base_dir = sys._MEIPASS
+            legal_path = config.get_resource_path(
+                os.path.join("templates", "about_legal.html")
+            )
+            if not os.path.exists(legal_path):
+                QMessageBox.warning(
+                    self,
+                    "File Not Found",
+                    f"Could not locate Terms & Notices document:\n{legal_path}",
+                )
+                return
+            if hasattr(config, "open_in_browser"):
+                config.open_in_browser(legal_path)
             else:
-                base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-            legal_path = os.path.join(base_dir, "templates", "about_legal.html")
-            webbrowser.open(f"file:///{legal_path.replace('\\', '/')}")
+                webbrowser.open(Path(os.path.abspath(legal_path)).as_uri())
 
+        self._open_legal = open_legal
         legal_btn.clicked.connect(open_legal)
         links_row.addWidget(legal_btn)
 

@@ -2,8 +2,9 @@ import json
 import threading
 import socket
 import secrets
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from PyQt6.QtCore import QObject, pyqtSignal
+from config import get_app_data_dir, get_resource_path
 
 
 class WebServerSignals(QObject):
@@ -71,30 +72,16 @@ class GoalsHTTPRequestHandler(BaseHTTPRequestHandler):
             # Serve the goals HTML page
             try:
                 import os
-                import sys
-
-                # Check for user-customized template next to executable/script
-                if getattr(sys, "frozen", False):
-                    root_dir = os.path.dirname(sys.executable)
-                else:
-                    root_dir = os.path.dirname(
-                        os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-                    )
 
                 user_template_path = os.path.join(
-                    root_dir, "templates", "goals_dashboard.html"
+                    get_app_data_dir(), "templates", "goals_dashboard.html"
                 )
-
                 if os.path.exists(user_template_path):
                     template_path = user_template_path
-                elif getattr(sys, "frozen", False):
-                    # Fallback to PyInstaller's bundled temp directory
-                    mei_dir = getattr(sys, "_MEIPASS", "")
-                    template_path = os.path.join(
-                        mei_dir, "templates", "goals_dashboard.html"
-                    )
                 else:
-                    template_path = user_template_path
+                    template_path = get_resource_path(
+                        os.path.join("templates", "goals_dashboard.html")
+                    )
 
                 with open(template_path, "r", encoding="utf-8") as f:
                     content = f.read()
@@ -214,7 +201,9 @@ class GoalsHTTPRequestHandler(BaseHTTPRequestHandler):
             self.wfile.write(b"Not Found")
 
 
-class GoalsWebServer(HTTPServer):
+class GoalsWebServer(ThreadingHTTPServer):
+    daemon_threads = True
+
     def __init__(
         self, server_address, RequestHandlerClass, get_state_callback, signals
     ):

@@ -19,7 +19,7 @@ from PyQt6.QtWidgets import (
 from PyQt6.QtCore import Qt, QSize, QPoint, QRect
 from PyQt6.QtGui import QPixmap, QPainter, QBrush, QColor, QPainterPath
 
-from theme import get_svg_icon, get_tag_color
+from theme import get_svg_icon, get_tag_color, QSS_FONT_FAMILY
 from assets import EDIT_SVG
 from report import format_duration
 
@@ -65,11 +65,12 @@ class QRThumbnailWidget(QFrame):
         self.thumb_lbl = QLabel(self)
         if not pix.isNull():
             pix = pix.scaled(
-                56,
-                56,
+                112,
+                112,
                 Qt.AspectRatioMode.KeepAspectRatio,
                 Qt.TransformationMode.SmoothTransformation,
             )
+            pix.setDevicePixelRatio(2.0)
             self.thumb_lbl.setPixmap(pix)
         else:
             self.thumb_lbl.setText("⚠")
@@ -223,7 +224,7 @@ class EmailChipWidget(QWidget):
                 border: 1px solid {border_color};
                 border-radius: 6px;
                 padding: 5px 8px;
-                font-family: 'Segoe UI';
+                font-family: {QSS_FONT_FAMILY};
                 font-size: 12px;
                 background-color: {bg_widget};
                 color: {text_color};
@@ -307,7 +308,7 @@ class EmailChipWidget(QWidget):
 
         label = QLabel(email, chip)
         label.setStyleSheet(
-            f"color: {chip_text}; font-size: 11px; font-family: 'Segoe UI'; font-weight: 500; border: none; background: transparent;"
+            f"color: {chip_text}; font-size: 11px; font-family: {QSS_FONT_FAMILY}; font-weight: 500; border: none; background: transparent;"
         )
         chip_layout.addWidget(label)
 
@@ -656,16 +657,16 @@ class InvoicePrivacyOptionsDialog(QDialog):
             cb_color = "#1A1A1A"
 
         self.title.setStyleSheet(
-            f"font-family: 'Segoe UI'; font-size: 14px; font-weight: bold; color: {title_color}; border: none; background: transparent;"
+            f"font-family: {QSS_FONT_FAMILY}; font-size: 14px; font-weight: bold; color: {title_color}; border: none; background: transparent;"
         )
         self.desc.setStyleSheet(
-            f"font-family: 'Segoe UI'; font-size: 11px; color: {desc_color}; border: none; background: transparent;"
+            f"font-family: {QSS_FONT_FAMILY}; font-size: 11px; color: {desc_color}; border: none; background: transparent;"
         )
         self.options_box.setStyleSheet(
             f"QFrame {{ background-color: {box_bg}; border: 1px solid {box_border}; border-radius: 8px; }}"
         )
 
-        cb_style = f"border: none; background: transparent; font-family: 'Segoe UI'; font-size: 12px; color: {cb_color};"
+        cb_style = f"border: none; background: transparent; font-family: {QSS_FONT_FAMILY}; font-size: 12px; color: {cb_color};"
         self.cb_biz_email.setStyleSheet(cb_style)
         self.cb_biz_phone.setStyleSheet(cb_style)
         self.cb_client_email.setStyleSheet(cb_style)
@@ -797,7 +798,7 @@ class AppUsageRow(QFrame):
         layout.addWidget(self.icon_lbl)
 
         self.name_lbl = ElidedLabel(self.app_name, self)
-        self.name_lbl.setStyleSheet("font-family: 'Segoe UI'; font-size: 13px;")
+        self.name_lbl.setStyleSheet(f"font-family: {QSS_FONT_FAMILY}; font-size: 13px;")
         layout.addWidget(self.name_lbl)
 
         layout.addStretch()
@@ -813,7 +814,7 @@ class AppUsageRow(QFrame):
 
         self.time_lbl = QLabel(format_duration(self.secs), self)
         self.time_lbl.setStyleSheet(
-            "font-family: 'Segoe UI'; font-size: 13px; font-weight: 500;"
+            f"font-family: {QSS_FONT_FAMILY}; font-size: 13px; font-weight: 500;"
         )
         self.time_lbl.setFixedWidth(80)
         self.time_lbl.setAlignment(
@@ -833,15 +834,15 @@ class AppUsageRow(QFrame):
         self._update_tag_style()
 
     def set_icon(self, pixmap):
-        if pixmap:
-            self.icon_lbl.setPixmap(
-                pixmap.scaled(
-                    16,
-                    16,
-                    Qt.AspectRatioMode.KeepAspectRatio,
-                    Qt.TransformationMode.SmoothTransformation,
-                )
+        if pixmap and not pixmap.isNull():
+            scaled = pixmap.scaled(
+                32,
+                32,
+                Qt.AspectRatioMode.KeepAspectRatio,
+                Qt.TransformationMode.SmoothTransformation,
             )
+            scaled.setDevicePixelRatio(2.0)
+            self.icon_lbl.setPixmap(scaled)
         else:
             self.icon_lbl.clear()
 
@@ -860,7 +861,7 @@ class AppUsageRow(QFrame):
                 border: none;
                 border-radius: 4px;
                 padding: 2px 6px;
-                font-family: 'Segoe UI';
+                font-family: {QSS_FONT_FAMILY};
                 font-size: 10px;
                 font-weight: bold;
             }}
@@ -896,8 +897,8 @@ class AppUsageRow(QFrame):
             text_color = "#1A1A1A" if self.included else "#ABABAB"
 
         self.name_lbl.setStyleSheet(
-            f"color: {text_color}; font-family: 'Segoe UI'; font-size: 13px;"
+            f"color: {text_color}; font-family: {QSS_FONT_FAMILY}; font-size: 13px;"
         )
         self.time_lbl.setStyleSheet(
-            f"color: {text_color}; font-family: 'Segoe UI'; font-size: 13px; font-weight: 500;"
+            f"color: {text_color}; font-family: {QSS_FONT_FAMILY}; font-size: 13px; font-weight: 500;"
         )

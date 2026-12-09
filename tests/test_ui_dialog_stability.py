@@ -14,6 +14,7 @@ from widgets.update_label import FadingVersionLabel
 from widgets.custom_widgets import EmailChipWidget
 import os
 import tempfile
+import config
 from debug_terminal import LogBufferCollector
 
 
@@ -23,8 +24,11 @@ class TestUIDialogStability(unittest.TestCase):
         cls._temp_dir = tempfile.TemporaryDirectory()
         cls._orig_localappdata = os.environ.get("LOCALAPPDATA")
         cls._orig_appdata = os.environ.get("APPDATA")
+        cls._orig_home = os.environ.get("HOME")
         os.environ["LOCALAPPDATA"] = cls._temp_dir.name
         os.environ["APPDATA"] = cls._temp_dir.name
+        os.environ["HOME"] = cls._temp_dir.name
+        config.invalidate_app_data_dir_cache()
 
         cls.app = QApplication.instance()
         if cls.app is None:
@@ -40,6 +44,11 @@ class TestUIDialogStability(unittest.TestCase):
             os.environ["APPDATA"] = cls._orig_appdata
         else:
             os.environ.pop("APPDATA", None)
+        if cls._orig_home is not None:
+            os.environ["HOME"] = cls._orig_home
+        else:
+            os.environ.pop("HOME", None)
+        config.invalidate_app_data_dir_cache()
         cls._temp_dir.cleanup()
 
     def test_log_buffer_collector_lazy_emitter(self):
