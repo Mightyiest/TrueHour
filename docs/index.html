@@ -2425,10 +2425,9 @@ build_official.bat
                                     <button class="copy-btn" id="btnCopyInstallBuildMac" onclick="copyCode('installCodeBuildMac')">Copy Compiler</button>
                                 </div>
                                 <pre class="code-block" id="installCodeBuildMac"># Automated build via TrueHour.spec (creates .venv-build, generates icon.icns, bundles certifi)
-./build_onedir.sh
+./build_onedir.sh --dmg
 
-# Standalone double-clickable app bundle is generated in root:
-# ./TrueHour.app
+# Outputs ./TrueHour.app plus drag-and-drop .dmg and portable .zip in release-artifacts/
 
 # If macOS Gatekeeper quarantines a transferred copy:
 xattr -cr TrueHour.app</pre>
@@ -2455,7 +2454,7 @@ xattr -cr TrueHour.app</pre>
                                 <li><strong>Nested Modal Window Hierarchy</strong>: Properly parented secondary dialogs to their active parent modals, preventing competing modal loops and focus locks.</li>
                                 <li><strong>Deferred Layout Invalidation & Spacer Cleanup</strong>: Safeguarded UI lists with deferred single-shot refreshes and leak-free layout item teardowns.</li>
                                 <li><strong>State-Driven Animation Restoration</strong>: Upgraded version status label transitions to an atomic state machine, preventing signal re-entrancy issues.</li>
-                                <li><strong>142-Test Audit &amp; Regression Suite + Main Branch Release</strong>: Expanded automated pytest coverage across 40 audit findings (142/142 passing) and promoted <code>v4.2.0-beta.1</code> to <code>main</code> with synchronized documentation.</li>
+                                <li><strong>154-Test Cross-Platform Audit &amp; Regression Suite</strong>: Expanded automated pytest coverage across 40 audit findings and macOS compatibility checks (154/154 passing across Windows and macOS) and published <code>v4.2.0-beta.1</code> for Windows &amp; macOS (Beta).</li>
                                 <li><strong>Full macOS Compatibility &amp; Packaging Overhaul</strong>: Added native macOS support for Intel &amp; Apple Silicon with <code>TrueHour.spec</code> (<code>--onedir</code> <code>TrueHour.app</code> bundle), <code>NSWorkspace.frontmostApplication()</code> &amp; screen-lock detection, <code>mach_continuous_time()</code> sleep-aware tamper clock, <code>IOPlatformUUID</code> machine key derivation, <code>NSFileManager</code> trash, <code>~/Library/Application Support/TrueHour</code> storage, 2&times; Retina icon rendering, PEP 668-safe <code>./build_onedir.sh</code>, and zero TCC permissions required.</li>
                             </ul>
                         </div>
@@ -2565,14 +2564,14 @@ xattr -cr TrueHour.app</pre>
                         <div class="download-primary-card">
                             <div>
                                 <div class="download-badge-row">
-                                    <span class="download-badge beta">Latest on Main · Beta</span>
-                                    <span class="download-date">October 10, 2026</span>
+                                    <span class="download-badge beta">Latest Release · Windows &amp; macOS Beta</span>
+                                    <span class="download-date">December 9, 2026</span>
                                 </div>
                                 <h3 class="download-version-title">TrueHour v4.2.0-beta.1</h3>
                             </div>
                             
                             <p style="color: var(--text-secondary); font-size: 14px; line-height: 1.6; margin: 0;">
-                                Now live on the <code>main</code> branch featuring unified multi-profile Google Drive cloud sync with 200-revision auto-rotation, SQLite WAL online backups, zero-leak portable Fernet encryption, PyQt6 worker and modal stability hardening across 40 audit findings, and 142 passing automated tests.
+                                Latest release for <strong>Windows</strong> and <strong>macOS (Beta — Apple Silicon &amp; Intel)</strong>, featuring unified multi-profile Google Drive cloud sync with 200-revision auto-rotation, SQLite WAL online backups, zero-leak portable Fernet encryption, PyQt6 worker &amp; modal stability hardening across 40 audit findings, and 154 passing automated tests across Windows and macOS.
                             </p>
 
                             <div class="download-highlights-box">
@@ -2580,22 +2579,30 @@ xattr -cr TrueHour.app</pre>
                                 <ul class="download-highlights-list">
                                     <li><span><strong>Google Drive Multi-Profile Sync &amp; Rotation</strong>: Automatic revision unpinning/pruning and anti-overwrite safety gates.</span></li>
                                     <li><span><strong>SQLite WAL Online Backups &amp; Portable Encryption</strong>: Clean <code>sqlite3.Connection.backup()</code> snapshots and account-derived PBKDF2 Fernet keys.</span></li>
-                                    <li><span><strong>40 Security &amp; UI Audit Fixes</strong>: Thread-safe worker cleanup, NTP forward clock verification, and 142/142 passing pytest checks.</span></li>
+                                    <li><span><strong>Full macOS Beta Support (Intel &amp; Apple Silicon)</strong>: Pre-built drag-and-drop <code>.dmg</code> installers &amp; portable <code>.zip</code> apps, sleep-aware anti-tamper clock, App Nap prevention, and 154/154 passing pytest checks.</span></li>
                                 </ul>
                             </div>
 
                             <div class="download-actions-grid">
-                                <a href="https://github.com/Mightyiest/TrueHour/releases/download/v3.3.2/TrueHours_3.3.2.exe" class="btn-download btn-download-primary" target="_blank" rel="noopener">
+                                <a href="https://github.com/Mightyiest/TrueHour/releases/download/v4.2.0-beta.1/TrueHours_4.2.0-beta.1.exe" class="btn-download btn-download-primary" target="_blank" rel="noopener">
                                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="width:16px; height:16px;"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-                                    <span>Download Stable Binary (v3.3.2 .exe)</span>
+                                    <span>Download for Windows (.exe)</span>
                                 </a>
-                                <a href="#setup" class="btn-download btn-download-secondary" onclick="switchTab('setup')">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="width:16px; height:16px;"><polyline points="4 17 10 11 4 5"></polyline><line x1="12" y1="19" x2="20" y2="19"></line></svg>
-                                    <span>Run v4.2.0-beta.1 from Source</span>
+                                <a href="https://github.com/Mightyiest/TrueHour/releases/download/v4.2.0-beta.1/TrueHour-4.2.0-beta.1-macos-arm64.dmg" class="btn-download btn-download-primary" target="_blank" rel="noopener">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="width:16px; height:16px;"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                                    <span>macOS Apple Silicon (Beta .dmg)</span>
+                                </a>
+                                <a href="https://github.com/Mightyiest/TrueHour/releases/download/v4.2.0-beta.1/TrueHour-4.2.0-beta.1-macos-x86_64.dmg" class="btn-download btn-download-secondary" target="_blank" rel="noopener">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="width:16px; height:16px;"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                                    <span>macOS Intel (Beta .dmg)</span>
+                                </a>
+                                <a href="https://github.com/Mightyiest/TrueHour/releases/tag/v4.2.0-beta.1" class="btn-download btn-download-secondary" target="_blank" rel="noopener">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="width:16px; height:16px;"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"></path></svg>
+                                    <span>All Assets &amp; Portable .zip</span>
                                 </a>
                             </div>
                             <p style="font-size: 12px; color: var(--text-muted); margin: 0; line-height: 1.5;">
-                                <strong>Note:</strong> <code>v4.2.0-beta.1</code> is available on <code>main</code> (run from source or build locally with <code>build_official.bat</code> on Windows or <code>./build_onedir.sh</code> on macOS), while <code>v3.3.2</code> is the latest precompiled Windows <code>.exe</code> binary on <a href="https://github.com/Mightyiest/TrueHour/releases" target="_blank" rel="noopener" style="color: var(--accent);">GitHub Releases</a>.
+                                <strong>Mac Guide (Beta · No Terminal):</strong> Check <em>Apple menu &rarr; About This Mac</em> (M1–M4 &rarr; <code>Apple Silicon</code>; older Intel &rarr; <code>Intel</code>). Drag <strong>TrueHour</strong> to <code>Applications</code>; on first launch, <strong>Right-click &rarr; Open</strong> (macOS 12–14) or click <strong>Done &rarr; System Settings &rarr; Privacy &amp; Security &rarr; Open Anyway</strong> (macOS 15+). Zero Accessibility or Screen Recording permissions needed.
                             </p>
                         </div>
 
